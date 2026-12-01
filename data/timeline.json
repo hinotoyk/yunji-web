@@ -1,11 +1,11 @@
 {
  "meta": {
-  "generated_at": "2026-11-13T16:15:13",
+  "generated_at": "2026-12-01T15:04:56",
   "source": "basic.json + races/*.json + races_manual.json(比赛人工配图)",
   "stats": {
-   "events": 7,
-   "horses": 6,
-   "graded_wins": 4,
+   "events": 8,
+   "horses": 7,
+   "graded_wins": 5,
    "sire_wins": 1
   }
  },
@@ -237,6 +237,43 @@
     "agari": "35.4",
     "pop": "3番",
     "team": "騎手 武豊 · 57kg ｜ 調教師 上原佑紀"
+   }
+  },
+  {
+   "date": "2026-11-28",
+   "type": "race",
+   "node": "gen",
+   "horse": {
+    "id": 165,
+    "name": "ゴールデンプロミス",
+    "cn": "一诺千金"
+   },
+   "photo": "",
+   "tags": [
+    {
+     "cat": "graded",
+     "label": "重赏第5胜"
+    },
+    {
+     "cat": "graded",
+     "label": "G3第2胜"
+    },
+    {
+     "cat": "gen",
+     "label": "2024年世代重赏首胜",
+     "crown": true
+    }
+   ],
+   "race": {
+    "name": "ラジオN杯京都2歳S",
+    "grade": "GIII",
+    "glabel": "G3",
+    "gbadge": "g3",
+    "meta": "京都11R · 芝2000m · 良",
+    "time": "2:00.1",
+    "agari": "35.0",
+    "pop": "4番",
+    "team": "騎手 坂井瑠星 · 56kg ｜ 調教師 矢作芳人"
    }
   }
  ]
