@@ -1,15 +1,15 @@
 {
  "_meta": {
   "schema": "video-map/v2",
-  "updated": "2026-11-30 03:42:47",
+  "updated": "2026-12-01 11:47:43",
   "mid": 3493136521235298,
-  "auto": 118,
+  "auto": 120,
   "manual": 4,
-  "unmatched": 88,
+  "unmatched": 86,
   "multi_p": 4,
   "suspect": 0,
   "match_how": {
-   "精确": 118
+   "精确": 120
   }
  },
  "videos": {
@@ -797,6 +797,30 @@
     "bvid": "BV1xnsH6vESx",
     "url": "https://www.bilibili.com/video/BV1xnsH6vESx/",
     "title": "11月15日 东京2R オンザボー 2人气1着",
+    "video_title": "",
+    "page": 1,
+    "subtitle": false,
+    "match": "auto"
+   }
+  ],
+  "race:202605050707": [
+   {
+    "source": "bilibili",
+    "bvid": "BV1QT1MzzECC",
+    "url": "https://www.bilibili.com/video/BV1QT1MzzECC/",
+    "title": "11月28日 东京7R 3岁以上1胜Class カットソロ 4人气1着",
+    "video_title": "",
+    "page": 1,
+    "subtitle": false,
+    "match": "auto"
+   }
+  ],
+  "race:202605050712": [
+   {
+    "source": "bilibili",
+    "bvid": "BV1px1Mz4Ef8",
+    "url": "https://www.bilibili.com/video/BV1px1Mz4Ef8/",
+    "title": "11月28日 东京12R 3岁以上1胜Class エーデルゼーレ 1人气1着",
     "video_title": "",
     "page": 1,
     "subtitle": false,
