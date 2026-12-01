@@ -1,6 +1,6 @@
 {
  "meta": {
-  "generated_at": "2026-12-01T15:04:56",
+  "generated_at": "2026-12-01T14:05:41",
   "source": "basic.json + races/*.json + races_manual.json(比赛人工配图)",
   "stats": {
    "events": 8,
@@ -248,7 +248,7 @@
     "name": "ゴールデンプロミス",
     "cn": "一诺千金"
    },
-   "photo": "",
+   "photo": "../data/photos/202608050711-1.webp",
    "tags": [
     {
      "cat": "graded",

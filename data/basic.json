@@ -1,7 +1,7 @@
 {
  "_meta": {
   "schema": "basic/v1",
-  "updated": "2026-12-01 11:49:36",
+  "updated": "2026-12-01 14:05:40",
   "count": 277
  },
  "horses": [
@@ -8699,7 +8699,9 @@
     "Jpn": 0
    },
    "セリ取引価格": "2億900万円 (2024年 セレクトセール)",
-   "photo": "",
+   "photo": [
+    "data/photos/165-1.webp"
+   ],
    "races_file": "data/races/165.json",
    "pedigree_file": "data/pedigree/165.json",
    "受賞歴": []
