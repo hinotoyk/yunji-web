@@ -5,6 +5,13 @@ name: update-day
 # 与 update-data.yml（每天北京 06:00，全量 CI）并存：本任务用 --day 快速补当天，06:00 CI 继续做全量判变+校验；
 # 两者落库按 race_id/馬名+日付 幂等去重，互不覆盖。
 # 前置要求：仓库 Settings → Actions → Workflow permissions → 勾选 "Read and write permissions"
+#
+# 手动触发（workflow_dispatch）三个入参：
+#   dates   指定日期（逗号分隔可多天；留空 = auto 漏赛日检测）
+#   jra_only 只扫中央 JRA
+#   min_age 转正最少等几天（留空 = 默认 2 天，即「日付 ≤ 今天−2」）—— db 已收录时可填 1，
+#           提前一天把速览记录换成 db 记录（2026-12-01 实测 db 滞后降到 1 天，11-30 赛果当天下午已在成绩页，
+#           填 1 才能当天转正；留空则要多等一天）。非整数会在组装参数步直接失败。
 on:
   schedule:
     - cron: '0 13 * * *'          # 每天 UTC 13:00（北京时间 21:00）跑当天
@@ -20,6 +27,11 @@ on:
         required: false
         type: boolean
         default: false
+      min_age:
+        description: 转正最少等几天（留空=默认 2；db 已收录时可填 1 提前转正）
+        required: false
+        type: string
+        default: ''
 
 jobs:
   update:
@@ -36,7 +48,7 @@ jobs:
       - name: 安装依赖
         run: pip install requests beautifulsoup4 lxml
 
-      - name: 组装 --day 参数（定时跑 auto 漏赛日检测；手动可指定任意日期）
+      - name: 组装 --day 参数（定时跑 auto 漏赛日检测；手动可指定任意日期 + 转正窗口）
         id: args
         run: |
           D="${{ inputs.dates }}"
@@ -44,9 +56,19 @@ jobs:
           # 不再取「当天」——GitHub cron 延迟跨过北京午夜时 date 会取到次日，导致漏抓
           # （2026-11-25 事故：11-22/23 两天被静默跳过）。auto 与 merge_races 幂等去重配合，多扫无害。
           D="${D:-auto}"
-          J=""
-          [ "${{ inputs.jra_only }}" = "true" ] && J="--jra-only"
-          echo "cmd=--day $D $J" >> "$GITHUB_OUTPUT"
+          X=""
+          if [ "${{ inputs.jra_only }}" = "true" ]; then X="--jra-only"; fi
+          # 转正窗口：留空 = run_update 默认（2 天，即「日付 ≤ 今天−2」）。db 已收录时填 1 可提前一天转正
+          # （2026-12-01 实测 db 滞后已降到 1 天，11-30 的赛果当天下午就在成绩页了）。
+          M="${{ inputs.min_age }}"
+          if [ -n "$M" ]; then
+            case "$M" in
+              *[!0-9]*) echo "::error::min_age 必须是非负整数（收到 '$M'）"; exit 1 ;;
+            esac
+            X="$X --min-age $M"
+          fi
+          echo "cmd=--day $D $X" >> "$GITHUB_OUTPUT"
+          echo "::notice::本次执行: --day $D $X"
 
       - name: 运行按天更新
         run: python run_update.py ${{ steps.args.outputs.cmd }}

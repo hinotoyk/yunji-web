@@ -147,6 +147,8 @@
 
 日常三条自动线，人工只在失败时介入：`update-data`（每日 06:00 全量对账）→ 串联 `status`（登録状态）与 `video-task`（B 站回放匹配）；`update-day`（每日 21:00 跑 `--day auto`：从库内最新日付的次日逐日探测 netkeiba 到今天，赛日全扫——GitHub cron 延迟跨日也不会漏抓）。
 
+手动触发 `update-day`（Actions → update-day → Run workflow）三个入参：`dates`（逗号分隔多天，留空 = auto）、`jra_only`、`min_age`。**`min_age` 是速览记录转正的等待天数**：留空 = 2 天（`日付 ≤ 今天−2`）；db 已收录时填 `1` 可提前一天把速览换成 db 记录（2026-12-01 实测 db 滞后降到 1 天，不填 1 就要多等一天）。
+
 **更新数据**（统一入口，未配 `--year` 时按配置里的生年处理）：
 
 | 命令 | 做什么 |
