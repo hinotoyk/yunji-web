@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""统一更新入口：10 种更新策略（供日常运行与 GitHub Actions 定时调用；--since 为 --races 的修饰参数）。
+"""统一更新入口：11 种更新策略（供日常运行与 GitHub Actions 定时调用；--since 为 --races 的修饰参数）。
 
 策略（互斥，--since 可修饰 --races）：
   --init        初始化：删空 data/ 从 0 全量（复用 run_full_test.py 的完整测试流程）
@@ -9,10 +9,20 @@
   --horse id    定向更新：只处理指定 id 的马（详情更新 + 成绩增量 + 台账海外 + 合并；
                 台账环防「海外台账马 races 文件丢失后被成绩页 0 场误判为空」——见 README「维护与排障」）
   --races-force 比赛全量刷新：全部马重抓成绩页（覆盖式重建，历史数据修正用；已有记录缺失字段一并回填）
-  --day YYYYMMDD[,..]|auto  按指定日期快速更新：当天全部比赛(SP 结果页)→按 nk_id 匹配库内马→抓命中场并入库。
-                       比 --races 快（不依赖 netkeiba 马匹成绩页滞后，当天出结果即抓）；支持多日期、--jra-only。
+  --day YYYYMMDD[,..]|auto  按日更新（**默认唯一路径**）：SP 结果页当天落速览 → db 成绩页到了转正式。
+                       ① 速览段：当天全部比赛(SP 结果页)按 nk_id 匹配库内马，同页取值直接入库
+                          （不等 netkeiba 马匹成绩页，它滞后 2~3 天），记录带 速览="sp"；
+                          速览记录**只进比赛记录列表**（展示 + 列表筛选），不进任何派生计算；
+                       ② 转正段：先把过了等值窗口的速览记录抓一次成绩页 → merge 把**整条速览记录
+                          删除、换成 db 记录**（DB 拥有全部字段），此后才进统计/时间线/日期图。
                        auto = 先做漏赛日检测（库内最新日付+1 逐日探测 netkeiba 到今天，赛日全扫）再并显式日期，
                        兜 GitHub cron 延迟跨日导致的漏抓（2026-11-25 事故：11-22/23 两天被静默跳过）。
+                       支持多日期、--jra-only、--no-promote（只落速览不转正）、--no-names（跳过人物页）、
+                       --from-db（应急：改走成绩页取值）。
+  --promote     只跑转正段：扫出仍带 速览="sp" 的记录，按马抓成绩页 → 整条替换（--days/--min-age 调窗口）。
+                       平时由 --day 自动带上，这里用于人工补一轮（例如放宽窗口、db 积压后集中转正）。
+  --repair-course  修 コース 空值：按 race_id 重抓 SP 结果页（RaceData01 距离后第一段）回填历史空列。
+                       只有 SP 页有这个字段（db 成绩页恒空、db 比赛页也没有），故只能回源 SP。
   --check       数据校验：引用完整性 + 通算战数 vs 文件出赛数（--fix 自动补跑）+ 日期图断言(node)
   --since N     轻量时段增量：只抓最近 N 天内出赛的马的成绩（不跑详情/判变，需配合 --races；
                 含台账环防海外台账马误伤）
@@ -27,6 +37,11 @@
     python run_update.py --basic --year 2025,2026
     python run_update.py --races                # 比赛增量（判变∪缺失∪无文件）
     python run_update.py --races --since 7      # 轻量：只抓最近 7 天出赛的马
+    python run_update.py --day auto             # 按日更新：SP 当天落值 + 旧账补全（CI 每日跑这条）
+    python run_update.py --day 20261129          # 补指定日（同样两段）
+    python run_update.py --promote               # 只转正：速览记录换成 db 版本
+    python run_update.py --promote --days 90     # 放宽回看窗口补一轮
+    python run_update.py --repair-course         # 补历史缺失的 コース（回源 SP 结果页）
     python run_update.py --horse 1,2,3
     python run_update.py --races-force
     python run_update.py --check --fix
@@ -229,14 +244,17 @@ def run_ledger():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="统一更新入口（10 种策略）")
+    ap = argparse.ArgumentParser(description="统一更新入口（11 种策略）")
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--init", action="store_true", help="初始化：删空 data/ 从 0 全量")
     g.add_argument("--basic", action="store_true", help="基本数据增量")
     g.add_argument("--races", action="store_true", help="比赛数据增量")
     g.add_argument("--horse", help="定向：逗号分隔的指定 id")
     g.add_argument("--races-force", action="store_true", help="比赛全量刷新")
-    g.add_argument("--day", help="按指定日期快速更新：YYYYMMDD 或逗号分隔多个")
+    g.add_argument("--day", help="按日更新（SP 落值 + 旧账补空）：YYYYMMDD / 逗号分隔 / auto")
+    g.add_argument("--promote", "--fill", dest="promote", action="store_true",
+                   help="只转正：速览记录抓成绩页 → 整条换成 db 记录（--fill 为旧名，仍可用）")
+    g.add_argument("--repair-course", action="store_true", help="修 コース 空值：回源 SP 结果页按 race_id 回填")
     g.add_argument("--check", action="store_true", help="数据校验")
     g.add_argument("--ledger", action="store_true", help="仅台账海外并入")
     g.add_argument("--video", action="store_true", help="视频回放：抓 B 站 UP 主清单 + 匹配落盘（本地跑，CI 不抓 B 站）")
@@ -246,9 +264,16 @@ def main():
     ap.add_argument("--fix", action="store_true", help="配 --check：校验后自动补跑修复")
     ap.add_argument("--limit", type=int, default=0, help="调试：每环只处理前 n")
     ap.add_argument("--jra-only", action="store_true", help="配 --day：跳过 NAR 地方")
+    ap.add_argument("--no-names", action="store_true", help="配 --day：跳过骑手/调教师人物页（快，名字为 SP 简名）")
+    ap.add_argument("--no-promote", "--no-fill", dest="no_promote", action="store_true",
+                    help="配 --day：只落速览，不跑转正段")
+    ap.add_argument("--from-db", action="store_true", help="配 --day：应急，改走 db 成绩页取值（会等 db 滞后）")
+    ap.add_argument("--days", type=int, default=0, help="配 --promote：回看天数（默认 30）")
+    ap.add_argument("--min-age", dest="min_age", type=int, default=-1,
+                    help="配 --promote/--day：最少等几天再转正（默认 2）")
     args = ap.parse_args()
 
-    log(f"══ 更新开始 {TS} · 策略: {next(k for k in ('init','basic','races','horse','races-force','day','check','ledger','video','ci') if getattr(args, k.replace('-', '_')))} ══ 日志: {LOG_FILE}")
+    log(f"══ 更新开始 {TS} · 策略: {next(k for k in ('init','basic','races','horse','races_force','day','promote','repair_course','check','ledger','video','ci') if getattr(args, k))} ══ 日志: {LOG_FILE}")
     startup_notice()
 
     def lim():
@@ -295,9 +320,36 @@ def main():
         dates = [d for d in parts if re.match(r"^\d{8}$", d)]
         if not has_auto and not dates:
             sys.exit("--day 需要 YYYYMMDD、逗号分隔多个或 auto（漏赛日检测）")
-        day_args = ["--jra-only"] if args.jra_only else []
+        day_args = []
+        if args.jra_only:
+            day_args.append("--jra-only")
+        if args.no_names:
+            day_args.append("--no-names")
+        if args.no_promote:
+            day_args.append("--no-promote")
+        if args.from_db:
+            day_args.append("--from-db")
+        if args.min_age >= 0:
+            day_args += ["--promote-min-age", str(args.min_age)]
         # auto 原样透传（fetch_day.py 负责解析检测），显式日期保留原样以便混用
-        run_step("比赛·按日快速更新", RACES / "fetch_day.py", args.day.replace("，", ","), *day_args)
+        run_step("比赛·按日落值+补全", RACES / "fetch_day.py", args.day.replace("，", ","), *day_args)
+        run_step("比赛·合并", RACES / "merge_races.py")
+        run_step("时间线·事件预计算", TIMELINE)
+        run_step("日期图·数据预计算", DATECHART)
+        run_step("统计·数据预计算", STATS)
+    elif args.promote:
+        promote_args = []
+        if args.days:
+            promote_args += ["--days", str(args.days)]
+        if args.min_age >= 0:
+            promote_args += ["--min-age", str(args.min_age)]
+        run_step("比赛·速览记录转正", RACES / "promote_preview.py", *promote_args)
+        run_step("比赛·合并", RACES / "merge_races.py")
+        run_step("时间线·事件预计算", TIMELINE)
+        run_step("日期图·数据预计算", DATECHART)
+        run_step("统计·数据预计算", STATS)
+    elif args.repair_course:
+        run_step("比赛·コース 回填", RACES / "repair_course.py")
         run_step("比赛·合并", RACES / "merge_races.py")
         run_step("时间线·事件预计算", TIMELINE)
         run_step("日期图·数据预计算", DATECHART)

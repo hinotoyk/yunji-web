@@ -741,9 +741,13 @@ function renderResults(){
   if(PG.page<1) PG.page=1;
   var start=(PG.page-1)*PG.size;
   var list=all.slice(start, start+PG.size);
+  /* 速览记录计数（2026-12-01）：这批是 SP 结果页当天先落的，db 收录后会自动替换；
+   * 只在列表里出现、不进任何统计（后端派生已过滤），所以这里要显式告诉用户「为什么它还没进统计」 */
+  var nPv=all.filter(function(en){ return en.r && en.r.速览==="sp"; }).length;
   var summary='<div class="mb-3 flex flex-wrap items-baseline gap-2 text-[13px] text-secondary-foreground">'+
     '共 <b class="text-[16px] text-primary">'+total+'</b> 场 · <b class="text-[16px] text-primary">'+nH+'</b> 匹'+
     (pages>1?'<span class="text-[11.5px] text-muted-foreground">当前第 '+PG.page+' 页 · 显示 '+list.length+' 条</span>':"")+
+    (nPv?'<span class="yj-pv" data-tip="SP 结果页当天先落，netkeiba 数据页收录后自动替换为正式记录；速览记录不进统计/时间线/日期图">速览 '+nPv+'</span>':"")+
     (isMb()?RR.nameToggleHTML("出走马", NAME_TIP, "ml-auto self-center"):"")+
     '</div>';
   var empty='<div class="rounded-[10px] border border-border bg-card px-5 py-[48px] text-center text-[13px] text-muted-foreground">没有符合条件的比赛记录</div>';

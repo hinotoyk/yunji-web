@@ -217,6 +217,9 @@ for (const h of basic.horses) {
     const d = JSON.parse(fs.readFileSync(path.join(ROOT, h.races_file), "utf8"));
     arr = Array.isArray(d) ? d : (d.races || []);
   } catch (e) { continue; }
+  /* 速览记录（`速览: "sp"`，SP 结果页当天先落）不进统计（同 build_stats.py 的
+   * artifacts.records_of(calc=True)）→ 期望侧同口径剔除。 */
+  arr = arr.filter(r => String(r["速览"] || "") !== "sp");
   const birth = birthOf(h["生年月日"]);
   const gen = String(h["生年"] || "").trim();
   const gkey = /^\d{4}$/.test(gen) ? "g" + gen : null;

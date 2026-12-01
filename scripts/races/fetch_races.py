@@ -82,11 +82,13 @@ def expected_starts(h):
 
 
 def actual_starts(recs):
-    """races 文件里的实际出赛数：結果为名次(int)/中止/失格 都算出赛，
+    """races 文件里的实际出赛数（**不含速览记录**）：結果为名次(int)/中止/失格 都算出赛，
     取消/除外 不出走；全部场地都算（与 netkeiba 通算口径一致）。
+    速览记录是 SP 当天先落的展示用副本（通算成績 来自 db 详情页，不含未来场次），
+    把它算进来会让「数据缺失」判定失真 → 统一用 common.for_calc 剔除。
     兼容历史单字 DNF（中/失），新数据已归一为全称（中止/失格）。"""
     n = 0
-    for r in recs:
+    for r in common.for_calc(recs):
         res = r.get("結果")
         if isinstance(res, int) or res in ("中止", "失格", "中", "失"):
             n += 1
@@ -244,11 +246,9 @@ def enrich_from_sp(cb, sp_html):
     hak = re.search(r"(\d{1,2}:\d{2})\s*発走", d01_text)
     if hak:
         cb["発走"] = hak.group(1)
-    cm = re.search(r"\(([^()]*)\)", d01_text)
-    if cm:
-        tok = re.sub(r"\s+", "", cm.group(1))      # "右 A"/"左 外 A"（含 \xa0）→ "右A"/"左外A"
-        if re.fullmatch(r"(?:右|左)(?:外|内)?(?:[A-D])?", tok):
-            cb["コース"] = tok
+    # コース：解析器单源 = racelib.course_from_racedata01（2026-10 改版去掉括号后，旧括号正则
+    # 失效导致 2026-11 中央记录该列全空；repair_course.py 补历史空值走同一份）
+    cb["コース"] = racelib.course_from_racedata01(d01_text)
 
     tname, tid = find_stable_cell(soup, cb)
     if tname:
@@ -547,18 +547,25 @@ def _fetch(targets, force=False):
         try:
             raw = parse_races(common.fetch(url))   # 编码跟随响应头（勿写死 euc-jp/utf-8）
             recs = load_existing(id_s) or []
+            # 双键去重（race_id OR 馬名+日付）：netkeiba 同源按 race_id，跨源（台账先入库的海外场）按馬名+日付。
+            # 速览记录（SP 当天先落，`速览: "sp"`）**不进 exist_keys**：它们要被 db 版本整条替换，
+            # 若参与判重，db 版本永远进不来（速览记录会一直挂着标记、永远不进统计）。
             exist_keys = set()
+            n_preview = 0
             for r in recs:
+                if common.is_preview(r):
+                    n_preview += 1
+                    continue
                 exist_keys |= common.record_keys(r)
-            # 双键去重（race_id OR 馬名+日付）：netkeiba 同源按 race_id，跨源（台账先入库的海外场）按馬名+日付
             new = []
             n_backfill = 0
             for r in raw:
                 cb = to_contract_b(r, h.get("馬名", ""))
-                if common.record_keys(cb) & exist_keys:
-                    # 已有记录：增量不动（只增不覆盖）；--force 时回填缺失字段
+                keys = common.record_keys(cb)
+                if keys & exist_keys:
+                    # 已有正式记录：增量不动（只增不覆盖）；--force 时回填缺失字段
                     if force:
-                        ex = next((x for x in recs if common.record_keys(x) & common.record_keys(cb)), None)
+                        ex = next((x for x in recs if not common.is_preview(x) and common.record_keys(x) & keys), None)
                         if ex is not None:
                             n_backfill += backfill_existing(ex, cb, h, sp_cache, trainer_map, jockey_map)
                     continue
@@ -569,12 +576,26 @@ def _fetch(targets, force=False):
                 resolve_jockey(cb, jockey_map)          # 骑手页正式名（db 域，按 id 缓存）
                 new.append(cb)
             if raw:
-                races[id_s] = new
+                n_replaced = 0
                 if force:
-                    races_full[id_s] = recs + new
+                    # force 整体替换：先丢掉「db 已有版本」的速览记录（同一个双键），再拼 db 记录。
+                    # 速览记录与 db 记录**不做字段级混合**：db 拥有全部字段（用户 2026-12-01 定稿）。
+                    new_keys = set()
+                    for cb in new:
+                        new_keys |= common.record_keys(cb)
+                    kept = []
+                    for x in recs:
+                        if common.is_preview(x) and (common.record_keys(x) & new_keys):
+                            n_replaced += 1
+                            continue
+                        kept.append(x)
+                    races_full[id_s] = kept + new
+                races[id_s] = new
                 print(f"  [{i}/{len(targets)}] {h['id']} {h.get('馬名','')} "
                       f"页 {len(raw)} 场 · 新增 {len(new)} 场"
-                      + (f" · 回填 {n_backfill} 场" if force else ""))
+                      + (f" · 回填 {n_backfill} 场" if force else "")
+                      + (f" · 速览→正式 {n_replaced} 场" if n_replaced else "")
+                      + (f" · 待替换速览 {n_preview} 条" if n_preview else ""))
             else:
                 races[id_s] = []   # 未出赛 / 结构异常 → 空，标记已检查（下轮按完整性再校验）
                 exp = expected_starts(h)

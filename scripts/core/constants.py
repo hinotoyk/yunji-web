@@ -68,3 +68,13 @@ STUD = "https://www.studbook.jp"
 
 RACE_SP_URL = "https://race.netkeiba.com/race/result.html?race_id={race_id}"     # 中央/海外 比赛结果页（SP 域）
 RACE_SP_URL_NAR = "https://nar.netkeiba.com/race/result.html?race_id={race_id}"  # 地方 比赛结果页（SP 域）
+
+
+# ── 比赛记录「速览」标记（2026-12-01 用户定稿；契约见 docs/SCHEMA.md §2） ──
+# db 马匹成绩页滞后 2~3 天 → `--day` 先用 SP 结果页落一条**速览记录**（`速览: "sp"`），
+# **只在比赛记录列表展示、可被列表筛选**；它不参与任何派生计算（収得賞金 / 通算成績_逐场 / 主勝鞍 /
+# 时间线 / 日期图 / 统计），由各派生环节显式过滤（core.artifacts.records_of(calc=True)）。
+# db 版本到达后：整条**删除速览记录、换成 db 记录**（DB 拥有全部字段），再进入计算。
+# 单源在此（中立字面量）：races/common.py 只再导出，派生脚本经 core.artifacts 消费，不 import 管线。
+PREVIEW_KEY = "速览"
+PREVIEW_VAL = "sp"

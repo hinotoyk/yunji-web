@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""按「指定日期」快速更新（竞赛流水线新环）：SP 页**发现**产驹 → 复用原流程取值 → races.json 缓存。
+"""按「指定日期」快速更新（竞赛流水线新环）：SP 结果页**当天落速览** → db 成绩页到了再转正式。
 
 动机：原流水线（fetch_detail 判变 → fetch_races 逐匹马成绩页）依赖 netkeiba **马匹成绩页**更新，
-而该页更新滞后（上周末结果几天后才进），导致产驹新赛成绩迟迟不落库。本脚本反其道：
-按天从 **SP 比赛结果页**（更新快、当天出）**发现**当天全部产驹出赛（按 nk_id 精确匹配库内马，
-同一马名不同马 nk_id 不同 → 无同名歧义），再用**原流程同一套取值逻辑**（fetch_races 的
-parse_races 成绩页 + enrich_from_sp + resolve_trainer/jockey）构建记录，保证字段值完全一致。
+而该页对当天赛果滞后 2~3 天，导致产驹新赛成绩迟迟不落库。本脚本反其道：
+按天从 **SP 比赛结果页**（当天出结果）先落一条**速览记录**，db 到了再整条换成正式记录。
 
-⚠ 关键：SP 结果页无「秒着差 / 逐马赏金 / 全名」——那些只在马匹成绩页/人物页上。故
-取值一律复用 fetch_races._fetch（对命中马跑标准成绩页管线），只换「发现方式」为 SP 页。
+一条线、两段（2026-12-01 用户定稿）：
+  第一段 本脚本  : SP 页发现当天出赛马 → sp_result.build_record 同页取值 → 落库，记录带 `速览: "sp"`。
+  第二段 promote_preview（本脚本末尾自动跑）: 速览记录过了 2 天仍没转正时，抓一次马匹成绩页，
+  merge_races 把**整条速览记录删除、换成 db 记录**（DB 拥有全部字段），此后才进入计算。
+  边界：速览记录**只服务比赛记录列表**（展示 + 列表筛选），不参与任何派生计算
+  （収得賞金 / 通算成績_逐场 / 主勝鞍 / 时间线 / 日期图 / 统计）——派生侧统一过滤（common.for_calc）。
 
-数据源（发现用，静态 HTML 非 AJAX）：
+数据源：
   JRA 中央 : race.netkeiba.com/top/payback_list.html?kaisai_date=YYYYMMDD  （含各会场 kaisai_id）
   NAR 地方 : nar.netkeiba.com/top/payback_list.html?kaisai_date=YYYYMMDD
   每场 SP 结果页 : race.netkeiba.com/race/result.html?race_id=...（nar.netkeiba.com 同款）
@@ -20,10 +22,13 @@ parse_races 成绩页 + enrich_from_sp + resolve_trainer/jockey）构建记录�
 
 与既有策略的关系（见 README「维护与排障」）：
   - 独立闭环：fetch_day → merge_races（删缓存）→ 派生重建。绝不与 --races/--horse 同时写缓存。
-  - 落库幂等：merge_races 按 race:{race_id} / horse:{馬名}|{日付} 双键去重，只增不覆盖。
+  - 落库幂等：merge_races 按 race:{race_id} / horse:{馬名}|{日付} 双键去重。
   - 只写 races.json 一种缓存，不碰 detail/changed/ledger（不跑判变/台账），不污染原链路。
 
-字段契约见 docs/SCHEMA.md §2（与 fetch_races 同一口径，值完全一致）。
+字段归属（2026-12-01 定稿）：SP 速览记录落 `コース` / `騎手` / `調教師`（人物页正式全名）等列表可见字段；
+`通過` / `ペース` / `賞金` 在速览记录里恒空（common.PREVIEW_EMPTY_FIELDS），db 版本一到整条替换时自然带上。
+
+字段契约见 docs/SCHEMA.md §2。
 用法:
     python fetch_day.py 20261017
     python fetch_day.py 20261017,20261018
@@ -31,6 +36,9 @@ parse_races 成绩页 + enrich_from_sp + resolve_trainer/jockey）构建记录�
     python fetch_day.py auto,20261017           # auto 与显式日期可混用
     python fetch_day.py 20261017 --jra-only     # 跳过 NAR 地方
     python fetch_day.py 20261017 --dry-run      # 只打印命中，不写缓存
+    python fetch_day.py 20261017 --no-promote   # 不跑转正段（只落速览）
+    python fetch_day.py 20261017 --from-db      # 应急：改走 db 马匹成绩页取值（会等 db 滞后）
+    python fetch_day.py auto --no-names         # 跳过骑手/调教师人物页（快，名字为 SP 简名）
 
 漏赛日检测（auto，2026-11-25 事故催生）：
   cron 定时 UTC 13:00（北京 21:00）取「当天」，但 GitHub 调度延迟跨过北京午夜后
@@ -51,6 +59,8 @@ sys.path.insert(0, __file__.rsplit("\\", 1)[0])
 import common  # noqa: E402
 import racelib  # noqa: E402
 import fetch_races  # noqa: E402  复用 to_contract_b / enrich_from_sp / find_race_row 等
+import sp_result  # noqa: E402  SP 结果页 → 规范记录
+import promote_preview  # noqa: E402  第二段：速览记录转正式（db 版本整条替换）
 
 JRA_PB = "https://race.netkeiba.com/top/payback_list.html?kaisai_date={d}"
 NAR_PB = "https://nar.netkeiba.com/top/payback_list.html?kaisai_date={d}"
@@ -290,7 +300,9 @@ def parse_sp_roster(sp_html):
 # ---------- 比赛级元信息（SP 页 RaceData01/02） ----------
 def race_meta_from_sp(sp_html, domain):
     """SP 结果页 → 比赛级元信息：日付(需外部)、場名/開催、R、レース名、距離/芝ダ、コース、
-    天候、馬場、発走、頭数、venue_type。缺失字段留空串（enrich_from_sp 会再补 格/条件等）。"""
+    天候、馬場、発走、頭数、venue_type。缺失字段留空串（enrich_from_sp 会再补 格/条件等）。
+
+    ⚠ 仅供 tests/ 的 SP↔db 字段探针使用：生产路径的元信息解析单源 = sp_result._meta。"""
     soup = common.BeautifulSoup(sp_html, "lxml")
     d01 = soup.find("div", class_="RaceData01")
     d01_text = d01.get_text(" ", strip=True) if d01 else ""
@@ -307,11 +319,7 @@ def race_meta_from_sp(sp_html, domain):
     if dm:
         meta["芝ダ"] = {"芝": "芝", "ダ": "ダート", "障": "障害"}[dm.group(1)]
         meta["距離"] = int(dm.group(2))
-    cm = re.search(r"\(([^()]*)\)", d01_text)
-    if cm:
-        tok = re.sub(r"\s+", "", cm.group(1))
-        if re.fullmatch(r"(?:右|左)(?:外|内)?(?:[A-D])?", tok):
-            meta["コース"] = tok
+    meta["コース"] = racelib.course_from_racedata01(d01_text)   # 解析器单源
     tm = re.search(r"天候[:：]?([^\s/]+)", d01_text)
     if tm:
         meta["天候"] = tm.group(1)
@@ -332,11 +340,82 @@ def race_meta_from_sp(sp_html, domain):
     return meta
 
 
+def build_from_sp(hit_races, no_names=False):
+    """第一段：用发现阶段已抓到的 SP 页**直接构建记录**（不请求 db 马匹成绩页）。
+    返回 {id_s: [记录]}（已按双键去重）；记录带 `速览: sp` 标记，等 db 版本整条替换。"""
+    jockey_map = None if no_names else (common.read_cache("jockeys") or {})
+    trainer_map = None if no_names else {}
+    races, seen = {}, {}          # seen: id_s -> 已写入键集（同场多马共 race_id，必须按马去重）
+    n_hit = n_dup = n_missing = n_unfinished = 0
+    for domain, rid, sp_html, hits in hit_races:
+        page = sp_result.parse_page(sp_html, domain, rid)
+        by_nk = {r["nk_id"]: r for r in page["rows"]}
+        for h, run in hits:
+            n_hit += 1
+            row = by_nk.get(run["nk_id"])
+            if row is None:
+                n_missing += 1
+                continue
+            if not str(row.get("着順") or "").strip():
+                # 该场还没跑完（页面上没有着順）→ 不落库：落下去就是一条永远补不上的脏记录
+                # （速览记录不会被「补空」，只等 db 版本整条替换 —— 落一条没跑完的会永远挂着速览标记）
+                n_unfinished += 1
+                continue
+            cb = sp_result.build_record(page, row, h.get("馬名", ""),
+                                        jockey_map=jockey_map, trainer_map=trainer_map)
+            keys = common.record_keys(cb)
+            id_s = str(h["id"])
+            if keys & seen.get(id_s, set()):
+                n_dup += 1
+                continue
+            seen.setdefault(id_s, set()).update(keys)
+            races.setdefault(id_s, []).append(cb)
+    # 转正段（promote_preview）可能已先写入成绩页版本 → 追加而非覆盖；同键以成绩页版本为准
+    cache = common.read_cache("races") or {}
+    n_shadow = 0
+    for id_s, recs in races.items():
+        have = set()
+        for r in cache.get(id_s, []):
+            have |= common.record_keys(r)
+        keep = []
+        for r in recs:
+            if common.record_keys(r) & have:
+                n_shadow += 1        # 成绩页已有这场 → 不重复落 SP 版
+                continue
+            keep.append(r)
+        cache.setdefault(id_s, []).extend(keep)
+    common.write_cache("races", cache)
+    if jockey_map is not None:
+        common.write_cache("jockeys", jockey_map)
+    if trainer_map is not None:
+        common.write_cache("trainers", trainer_map)
+    n_rec = sum(len(v) for v in races.values())
+    print(f"✔ SP 落值：命中 {n_hit} 条 · 写入 {len(races)} 匹 / {n_rec} 条记录"
+          f"（未请求 db 马匹成绩页）"
+          + (f" · 跳过 重复键 {n_dup} / 名单无对应行 {n_missing}"
+             f" / 未完赛 {n_unfinished} / 已被成绩页覆盖 {n_shadow}"
+             if (n_dup or n_missing or n_unfinished or n_shadow) else ""))
+    print(f"   人物页归一：骑手映射 {len(jockey_map or {})} 个 · 调教师映射 {len(trainer_map or {})} 个"
+          + ("（--no-names 跳过）" if no_names else ""))
+    print(f"   {'/'.join(common.PREVIEW_EMPTY_FIELDS)} 速览期留空（db 版本替换时带上）；"
+          f"速览记录只进比赛记录列表，不进统计/时间线/日期图")
+    print("   → 请随后运行 merge_races.py 落库（run_update.py --day 会自动执行）")
+    return races
+
+
 def main():
     ap = argparse.ArgumentParser(description="按指定日期快速更新：SP 页发现产驹 + 原流程取值")
     ap.add_argument("dates", help="YYYYMMDD 或逗号分隔多个；含 auto = 先做漏赛日检测（库内最新日付+1 探测到今天），再并上显式日期")
     ap.add_argument("--jra-only", action="store_true", help="跳过 NAR 地方")
     ap.add_argument("--dry-run", action="store_true", help="只打印命中，不写缓存")
+    ap.add_argument("--from-db", action="store_true",
+                    help="应急：改走 db 马匹成绩页取值（默认走 SP 页落值；SP 解析异常时才用）")
+    ap.add_argument("--no-promote", action="store_true",
+                    help="不跑转正段（默认会先把过了等值窗口的速览记录换成 db 记录）")
+    ap.add_argument("--promote-min-age", type=int, default=promote_preview.DEFAULT_MIN_AGE,
+                    help=f"转正段：最少等几天再试（默认 {promote_preview.DEFAULT_MIN_AGE}，db 滞后 2~3 天）")
+    ap.add_argument("--no-names", action="store_true",
+                    help="跳过骑手/调教师人物页（快，但名字是 SP 简名）")
     args = ap.parse_args()
 
     raw = [x.strip() for x in re.split(r"[,，]", args.dates) if x.strip()]
@@ -363,8 +442,17 @@ def main():
             idx.setdefault(nk, []).append(h)
     print(f"库内马 {len(horses)} 匹 · 有 nk_id {len(idx)} 匹")
 
+    # ── 0) 转正段（第二段）：先把「已过等值窗口」的速览记录换成 db 版本。
+    #      放在发现之前：成绩页版本比 SP 版全，同键冲突时以它为准（build_from_sp 会跳过已覆盖的键）。 ──
+    if not (args.dry_run or args.no_promote or args.from_db):
+        print()
+        promote_preview.run(min_age_days=args.promote_min_age)
+        print()
+
     # ── 1) 发现：SP 页 → 命中马 id 集合（快、完整名单、按 nk_id 精确匹配） ──
     matched_ids = {}     # id_s -> (馬名, 日期列表)
+    hit_races = []       # [(domain, rid, sp_html, [(horse, run)])] —— 第一段复用这些页面
+    n_scan = 0
     for date8 in dates:
         date = f"{date8[:4]}-{date8[4:6]}-{date8[6:]}"
         print(f"\n══ {date8} {date} ══")
@@ -378,6 +466,7 @@ def main():
                 print(f"  [{i}/{len(race_ids)}] {domain} {rid} 抓取失败: {e}")
                 continue
             roster = parse_sp_roster(sp_html)
+            n_scan += 1
             hits = []
             for run in roster:
                 matched = idx.get(run["nk_id"])
@@ -386,6 +475,7 @@ def main():
                         hits.append((h, run))
             if hits:
                 print(f"  ▶ [{domain}] {rid} 命中 {len(hits)} 匹")
+                hit_races.append((domain, rid, sp_html, hits))
                 for h, run in hits:
                     id_s = str(h["id"])
                     if id_s not in matched_ids:
@@ -394,19 +484,24 @@ def main():
                     print(f"     id={id_s} {h.get('馬名')} → {run['着順']}着 馬番{run['馬番']} {run['性齢']}")
             time.sleep(common.sleep_for(sp_url))
 
+    print(f"\n◈ 扫描 SP 结果页 {n_scan} 场 · 命中 {len(hit_races)} 场 / {len(matched_ids)} 匹")
     if not matched_ids:
-        print("\n当日无库内马出赛，无新记录。")
+        print("本次扫描日期内无库内马出赛，无新记录。")
         return
-    print(f"\n◈ 发现产驹 {len(matched_ids)} 匹 → 复用原流程成绩页取值…")
     if args.dry_run:
         print("[dry-run] 未写缓存")
         return
 
-    # ── 2) 取值：对命中马跑标准成绩页管线（parse_races + enrich + resolve_trainer/jockey）
-    #        保证 着差=秒 / 赏金=円 / 骑手·调教师全名 等与原流程 --races 完全一致。 ──
+    if not args.from_db:
+        print(f"\n◈ 落值段：{len(matched_ids)} 匹 / {len(hit_races)} 场 → SP 结果页同页取值（不等 db）…")
+        build_from_sp(hit_races, no_names=args.no_names)
+        return
+
+    # ── 应急：SP 页解析异常时改走 db 马匹成绩页取值（会等 db 滞后 2~3 天）──
+    print(f"\n◈ 发现产驹 {len(matched_ids)} 匹 → db 成绩页取值（应急模式，不等 SP 页）…")
     targets = {id_s: next(h for h in horses if str(h["id"]) == id_s) for id_s in matched_ids}
     fetch_races._fetch(targets, force=False)
-    print(f"✔ 已由 fetch_races._fetch 写 races.json 缓存（{len(targets)} 匹，值与原流程一致）")
+    print(f"✔ 已由 fetch_races._fetch 写 races.json 缓存（{len(targets)} 匹）")
     print("   → 请随后运行 merge_races.py 落库（run_update.py --day 会自动执行）")
 
 

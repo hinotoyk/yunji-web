@@ -52,6 +52,27 @@ STABLE_FIELDS = ["毛色", "生年月日", "産地", "生産牧場", "欧字馬�
 
 RACES_FILE_PREFIX = "data/races/{id}.json"   # basic.json 里 races_file 的引用口径（站点根相对）
 
+# 速览记录（`--day` 先用 SP 结果页当天落值，见 scripts/races/sp_result.py）。
+# db 马匹成绩页滞后 2~3 天，SP 页当天就有结果 → 先用 SP 落一条**速览记录**（`速览: "sp"`），
+# 它只服务比赛记录列表（展示 + 列表筛选），**不进任何派生计算**（本文件里的 収得賞金 / 通算成績_逐场 /
+# 主勝鞍 / 性別_当前 全部用 common.for_calc 过滤；时间线/日期图/统计各自用 artifacts.records_of(calc=True)）。
+# db 版本到达后：**整条删除速览记录、换成 db 记录**（DB 拥有全部字段），此后该条回到严格「只增不覆盖」。
+# 标记定义单源 = core/constants.py（races/common.py 再导出）。
+PREVIEW_KEY = common.PREVIEW_KEY
+PREVIEW_VAL = common.PREVIEW_VAL
+
+
+def drop_preview(recs, keys):
+    """删除 recs 里与 keys 同双键的速览记录（db 版本到了 → 让位）。
+    返回 (新列表, 删除条数)。速览与正式**不做字段级混合**：db 拥有全部字段，混合只会两套口径打架。"""
+    out, n = [], 0
+    for x in recs:
+        if common.is_preview(x) and (common.record_keys(x) & keys):
+            n += 1
+            continue
+        out.append(x)
+    return out, n
+
 
 def fmt_man(man):
     """万円金额 → 展示串：'400万円'；≥1億(10000万) → '1億1615.8万円'；0/空 → 0（数字）。"""
@@ -194,6 +215,11 @@ def save_races_file(id_s, recs):
     common.RACES_DATA_DIR.mkdir(parents=True, exist_ok=True)
     # 结果字段统一归一（历史单字 DNF 中/取/除/失 → 全称 中止/取消/除外/失格）
     for i, r in enumerate(recs):
+        # 速览标记迁移（2026-12-01 方案改名 取得元 → 速览）：这里唯一写 races 文件 → 顺手一次过
+        if common.LEGACY_PREVIEW_KEY in r:
+            legacy = r.pop(common.LEGACY_PREVIEW_KEY)
+            if legacy == PREVIEW_VAL and PREVIEW_KEY not in r:
+                r[PREVIEW_KEY] = legacy
         r["結果"] = racelib.normalize_result(r.get("結果", ""))
         r["格"] = racelib.normalize_grade(r.get("格", ""))            # 格 落库归一（台账手填 JG2 / 历史记录自愈）
         r["芝ダ"] = racelib.normalize_surface(r.get("芝ダ", ""))      # 芝ダ 落库归一（障害→障，与前端/统计同口径）
@@ -288,7 +314,7 @@ def main():
     failures = common.read_cache("failures") or {}
     trainers = common.read_cache("trainers") or {}   # {trainer_id: 正式名}（fetch_races 建）
 
-    n_detail = n_changed = n_new = n_led = n_prize = n_full = 0
+    n_detail = n_changed = n_new = n_led = n_prize = n_full = n_replaced = n_preview = 0
     shutoku_missing = []          # (id, 日付, レース名, 結果) 収得缺本賞金
 
     # 1) 详情回填 basic.json
@@ -332,16 +358,24 @@ def main():
             n_new += len(new_recs)      # 已整体替换（新记录已在文件中），只计数
             continue
         recs = load_races_file(id_s)
+        # 判重只看**正式记录**：速览记录（`速览: "sp"`）本来就要被 db 版本替换，
+        # 若让它参与「键已存在 → 跳过」，db 版本永远进不来（记录会一直挂着速览标记、永不进统计）。
         exist_keys = set()
         for r in recs:
-            exist_keys |= common.record_keys(r)
+            if not common.is_preview(r):
+                exist_keys |= common.record_keys(r)
         added = 0
         for r in new_recs:
-            if common.record_keys(r) & exist_keys:
-                continue
+            keys = common.record_keys(r)
+            if keys & exist_keys:
+                continue                      # 正式记录已存在 → 只增不覆盖（唯一例外见下）
+            # 同双键的速览记录 → **整条删除**，让位给 db 记录（DB 拥有全部字段，含 コース）
+            if any(common.is_preview(x) and (common.record_keys(x) & keys) for x in recs):
+                recs, n_drop = drop_preview(recs, keys)
+                n_replaced += n_drop
             r.setdefault("本賞金", 0)
             recs.append(r)
-            exist_keys |= common.record_keys(r)
+            exist_keys |= keys
             added += 1
         n_new += added
         # 目标马总是保存：触发 结果字段归一（历史单字 DNF → 全称）与日付排序（幂等）
@@ -389,6 +423,18 @@ def main():
                 save_races_file(id_s, recs)
                 edit_hits.append((by_id[id_s].get("馬名", id_s), st))
 
+    # 4c) 速览标记迁移（旧键 取得元 → 速览，2026-12-01 方案改名）：只重写「确实含旧键」的文件，
+    #     常态零写入。放这里是为了让老库/老缓存自愈，不依赖某次抓取刚好命中这些马。
+    n_migrated = 0
+    for p in sorted(common.RACES_DATA_DIR.glob("*.json")):
+        try:
+            recs = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(recs, list) and any(common.LEGACY_PREVIEW_KEY in r for r in recs if isinstance(r, dict)):
+            save_races_file(p.stem, recs)
+            n_migrated += 1
+
     # 5) 収得賞金：由合并后的完整履历统一计算（纯规则）
     # 5b) 性別_当前（派生）：官方 性別 是「登录性别」——无 JRA 登录的海外马去势后
     #     netkeiba / JBIS 两边都长期停在去势前的值，逐场记录的 性 才是当期事实。
@@ -406,8 +452,13 @@ def main():
         if not p.exists():
             continue
         recs = json.loads(p.read_text(encoding="utf-8"))
-        flat = racelib.compute_shutoku(recs, birth_year=h.get("生年"))
-        jpn = racelib.compute_shutoku_jpn(recs)
+        # 派生口径：**剔除速览记录**（SP 当天先落的展示副本）。速览记录只在比赛记录列表里出现，
+        # 一旦进了 収得/通算/主勝鞍 就是「同一场比赛算两次」，而且 db 版本一到还会再算一次
+        # → 派生量与派生顺序都会抖。用户 2026-12-01 定稿：速览不触发任何计算。
+        calc_recs = common.for_calc(recs)
+        n_preview += len(recs) - len(calc_recs)
+        flat = racelib.compute_shutoku(calc_recs, birth_year=h.get("生年"))
+        jpn = racelib.compute_shutoku_jpn(calc_recs)
         h["収得賞金"] = {"平地": fmt_yen(flat["平地"]),
                         "障害": fmt_yen(flat["障害"]),
                         "Jpn": fmt_yen(jpn["Jpn"])}
@@ -416,7 +467,7 @@ def main():
         for it in jpn["缺失"]:
             shutoku_missing.append((h.get("馬名"), *it))
         h["races_file"] = RACES_FILE_PREFIX.format(id=id_s)
-        cur = current_sex(recs)
+        cur = current_sex(calc_recs)
         if cur and cur != h.get("性別"):
             h["性別_当前"] = cur
             sex_diff.append((h.get("馬名"), h.get("性別") or "—", cur))
@@ -424,10 +475,10 @@ def main():
             h.pop("性別_当前", None)
         # 5d) 通算成績_逐场：全站通算战绩的唯一展示源（含海外台账场）。
         #     官方 通算成績 字符串保持 netkeiba 镜像、降级为对账用（check_data 拿它比 netkeiba 源行数）。
-        car = career_from_recs(recs)
+        car = career_from_recs(calc_recs)
         h["通算成績_逐场"] = car
         # 5e) 主勝鞍：展示精选（重赏 > OP/L > 最高班赛 > 新馬/未勝利，规则见函数注释）
-        h["主勝鞍"] = major_wins(recs)
+        h["主勝鞍"] = major_wins(calc_recs)
         if h["主勝鞍"]:
             n_major += 1
         m = re.search(r"(\d+)戦", h.get("通算成績") or "")
@@ -453,6 +504,8 @@ def main():
         f"- 生成时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
         f"- 详情更新: {n_detail} 匹 · 通算成績变化: {n_changed} 匹",
         f"- 新增成绩记录: {n_new} 条 · 台账海外新增: {n_led} 条 · force 全量回填: {n_full} 匹",
+        f"- 速览记录（速览=sp）：db 版本已替换 {n_replaced} 条 · 仍在库 {n_preview} 条（只展示、不进统计）"
+        + (f" · 旧标记迁移 {n_migrated} 个文件" if n_migrated else ""),
         f"- 収得賞金计算: {n_prize} 匹 · 収得缺本賞金: {len(shutoku_missing)} 场",
         f"- 性別_当前 派生（官方登录 ≠ 逐场）: {len(sex_diff)} 匹 · 人工维护覆盖: {len(manual_hits)} 匹",
         f"- 比赛人工编辑表: {len(edit_hits)} 匹（增 {sum(s['add'] for _, s in edit_hits)} · 改 {sum(s['mod'] for _, s in edit_hits)} · 删 {sum(s['del'] for _, s in edit_hits)}）",
@@ -495,6 +548,7 @@ def main():
     print(f"✔ 已合并写回 basic.json：")
     print(f"   - 详情更新 {n_detail} 匹 · 通算成績变化 {n_changed} 匹")
     print(f"   - 新增成绩 {n_new} 条 · 台账海外 {n_led} 条 · force 全量回填 {n_full} 匹 · 収得计算 {n_prize} 匹")
+    print(f"   - 速览记录：db 版本替换 {n_replaced} 条 · 仍在库 {n_preview} 条（只展示，不进统计/时间线/日期图）")
     print(f"   - 収得缺本賞金 {len(shutoku_missing)} 场 · 抓取失败 {len(failures)} 匹")
     print(f"   - 性別_当前 派生 {len(sex_diff)} 匹 · 人工维护覆盖 {len(manual_hits)} 匹")
     print(f"   - 通算成績 逐场推导 ≠ netkeiba 展示值 {len(career_diff)} 匹")

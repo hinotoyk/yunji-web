@@ -9,7 +9,9 @@
   4. 比赛数据完整性：netkeiba 通算成績 战数 ≠ 文件里「來源=netkeiba」的出赛行数 → 抓漏/重复
      （同口径对账；台账补录的海外场次不在该口径内，只在报告里信息性列出。
       台账为**可选环节**（config/sire.json 的 ledger.url 为空 = 未启用）：
-      未启用时数据里本就不会有台账来源记录，本项对账为空报告/空列表，属正常状态，无需处理。）
+      未启用时数据里本就不会有台账来源记录，本项对账为空报告/空列表，属正常状态，无需处理。
+      SP 当天先落的**速览记录**（`速览: "sp"`）只服务比赛记录列表，不进统计（docs/SCHEMA.md §2）；
+      本项按「剔除速览后」的正式记录与 通算成績 对账，速览条数单独信息性列出。）
   5. 信息性统计：nk_id / 欧字馬名 / 馬名意味 / 香港馬名 / 自译馬名 填充数
   6. 数据体检（**仅报告，不影响退出码与流程**）：乱码特征 / 覆盖率骤降 / 字段整批为空 / 着顺缩写未归一
 
@@ -63,9 +65,13 @@ def actual_starts(recs, src=None):
     """实际出赛数：結果为名次(int)/中止/失格 算出赛，取消/除外 不算；全部场地。
     兼容历史单字 DNF（中/失），新数据已归一为全称。
     src 非空时只数该来源（來源=netkeiba / 台账）——与 netkeiba 通算成績 对账必须同口径：
-    台账补录的海外场次不在通算成績 口径内，混算会让「netkeiba 抓漏一场」被「台账补一场」抵消。"""
+    台账补录的海外场次不在通算成績 口径内，混算会让「netkeiba 抓漏一场」被「台账补一场」抵消。
+    **速览记录（`速览: "sp"`）一律不数**：它只服务比赛记录列表，不进统计（docs/SCHEMA.md §2），
+    算进来只会把「速览领先 db 2~3 天」伪装成镜像滞后。"""
     n = 0
     for r in recs:
+        if r.get("速览") == "sp":
+            continue
         if src and (r.get("來源") or "netkeiba") != src:
             continue
         res = r.get("結果")
@@ -238,6 +244,11 @@ def main():
 
     # 2) 比赛数据完整性（netkeiba 通算战数 vs 文件里 netkeiba 源出赛数 —— 同口径才叫对账）
     missing_races = 0
+    preview_recs = []           # (id, 馬名, 速览条数)：SP 结果页当天先落的速览记录 —— 只服务比赛记录列表
+                                # （展示 + 列表筛选），不进统计/时间线/日期图；db 版本到达后整条替换
+                                # （merge_races.drop_preview）。不计入问题、不进 --fix 队列（SCHEMA §2）。
+    mirror_lag = []             # (id, 馬名, 超出场数)：文件行数 > netkeiba 通算成績 且不含速览记录
+                                # → basic.json 的 通算成績 字符串还没被 fetch_detail 刷新（镜像滞后，非问题）
     ledger_only = []            # (id, 馬名, 台账场数)：台账补录的海外场次不在 netkeiba 口径内
                                 # （台账为可选环节：ledger.url 空 = 未启用 → 此列表为空，对账照常通过）
     for h in hs:
@@ -249,19 +260,31 @@ def main():
         if not p.exists():
             continue
         recs = json.loads(p.read_text(encoding="utf-8"))
+        n_pv = sum(1 for r in recs if r.get("速览") == "sp")
+        if n_pv:
+            preview_recs.append((h["id"], h.get("馬名", ""), n_pv))
         nk = actual_starts(recs, "netkeiba")
         exp = expected_starts(h)
         led = actual_starts(recs, "台账")
         if led:
             ledger_only.append((h["id"], h.get("馬名", ""), led))
         if nk != exp:
+            if nk > exp:
+                mirror_lag.append((h["id"], h.get("馬名", ""), nk - exp))
+                continue
             missing_races += 1
             problems += 1
-            why = "数据缺失（抓漏）" if nk < exp else "行数多于通算战数（重复/异常）"
             lines.append(f"  ✗ {h['id']} {h.get('馬名','')} 通算 {h.get('通算成績')} "
-                         f"但 netkeiba 源出赛 {nk} 场 → {why}")
+                         f"但 netkeiba 源出赛 {nk} 场 → 数据缺失（抓漏）")
             fix_todo["races"].append(h["id"])
-    lines.append(f"- 比赛数据缺失（netkeiba 通算战数 ≠ 文件 netkeiba 源出赛）: {missing_races}")
+    lines.append(f"- 比赛数据缺失（文件 netkeiba 源出赛 < 通算战数）: {missing_races}")
+    if preview_recs:
+        lines.append(f"- 速览记录（速览=sp，只展示不进统计，等 db 版本替换）: "
+                     f"{sum(n for _, _, n in preview_recs)} 条 / {len(preview_recs)} 匹 —— "
+                     + "、".join(f"{m}(id{i} {n}条)" for i, m, n in preview_recs))
+    if mirror_lag:
+        lines.append(f"- 本地记录多于 netkeiba 通算成績（镜像滞后，非问题）: {len(mirror_lag)} 匹 —— "
+                     + "、".join(f"{m}(id{i} +{c}场)" for i, m, c in mirror_lag))
     if ledger_only:
         lines.append(f"- 台账补录场次（不在 netkeiba 通算成績 口径内，逐场通算战绩会大于展示值）: "
                      + "、".join(f"{m}(id{i} {c}场)" for i, m, c in ledger_only))

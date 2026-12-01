@@ -54,7 +54,7 @@ def build_runs(horses):
             data = json.loads(f.read_text(encoding="utf-8"))
         except FileNotFoundError:
             continue
-        arr = artifacts.records_of(data)
+        arr = artifacts.records_of(data, calc=True)   # 速览记录（SP 当天先落）不进统计，见 SCHEMA §2
         for r in arr:
             d = str(r.get("日付") or "")
             if not d:

@@ -146,3 +146,47 @@ def order_record(rec):
         if k not in ordered:
             ordered[k] = v
     return ordered
+
+
+# ---------------- 速览记录（2026-12-01 用户定稿：SP 只做速览，不做权威源） ----------------
+# db 马匹成绩页对当天赛果滞后 2~3 天 → `--day` 先用 SP 结果页把**展示所需字段**落库，
+# 记录带 `速览: "sp"`。这类记录：
+#   · **只在比赛记录列表展示**（races.html / profile 内嵌表，可被列表筛选维度筛到）；
+#   · **不参与任何派生计算**（収得賞金 / 通算成績_逐场 / 主勝鞍 / 时间线 / 日期图 / 统计）——
+#     派生侧统一用 `for_calc()` 过滤（core.artifacts.records_of(calc=True) 同口径）。
+# db 版本到达后：**整条删除速览记录、换成 db 记录**（DB 拥有全部字段，包括 コース），然后才进计算。
+# 与旧「字段级补空」方案的区别（用户 2026-12-01 改判）：不再混合两个来源的字段，
+# 也不再有「有值覆盖空值」的例外 —— 全库回到严格「只增不覆盖」，唯一例外是「速览 → 正式」的整条替换。
+PREVIEW_KEY = constants.PREVIEW_KEY      # "速览"（单源 = core/constants.py）
+PREVIEW_VAL = constants.PREVIEW_VAL      # "sp"
+LEGACY_PREVIEW_KEY = "取得元"            # 旧标记（同日方案改名），写 races 文件时自动迁移
+
+
+def is_preview(r):
+    """该条是否为 SP 速览记录（等 db 成绩页版本整条替换）。"""
+    r = r or {}
+    return (r.get(PREVIEW_KEY) == PREVIEW_VAL
+            or (r.get(LEGACY_PREVIEW_KEY) == PREVIEW_VAL and PREVIEW_KEY not in r))
+
+
+def for_calc(recs):
+    """记录列表 → 参与派生计算的记录（剔除速览记录）。派生口径的唯一入口，勿在调用点各写一份。"""
+    return [r for r in recs if not is_preview(r)]
+
+
+# 速览记录恒为空的列（SP 侧拿不到或口径不全）：通過 / ペース / 賞金。
+# 结构性原因：地方（NAR）结果表无 通過 列、障害战无 lap 表；賞金 SP 只有本賞金阶梯（缺付加賞）。
+# 用途：「速览完整度」日志提示 —— 这几列空着是设计内正常态（db 版本一到就整条替换）。
+PREVIEW_EMPTY_FIELDS = ("通過", "ペース", "賞金")
+
+
+def is_blank(v):
+    """空值判定：None / 空串 / 纯空白 / 空容器。
+    ⚠ 0 与 0.0 算**有值**——同着的 `着差 0.0`、未入着的 `本賞金 0` 都是真实数据。"""
+    if v is None:
+        return True
+    if isinstance(v, str):
+        return not v.strip()
+    if isinstance(v, (list, dict, tuple)):
+        return not v
+    return False

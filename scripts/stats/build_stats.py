@@ -233,7 +233,7 @@ def main():
             data = json.loads(f.read_text(encoding="utf-8"))
         except FileNotFoundError:
             continue
-        arr = artifacts.records_of(data)
+        arr = artifacts.records_of(data, calc=True)   # 速览记录（SP 当天先落）不进统计，见 SCHEMA §2
         birth = parse_birth(h.get("生年月日"))
         gen = str(h.get("生年") or "").strip()
         gkey = "g" + gen if re.fullmatch(r"\d{4}", gen) else None   # 生产年切面

@@ -5,7 +5,8 @@
 收口 build_timeline / build_datechart / build_stats 的逐字重复块
 （2026-xx 用户决策，docs/重复代码审计.md B1-B4）：
 - load_basic_horses()：读 data/basic.json → horses 列表
-- records_of(data)：races 文件内容归一（list 原样 / {"races": [...]} 取 races）
+- records_of(data, calc=False)：races 文件内容归一（list 原样 / {"races": [...]} 取 races）；
+  calc=True 时**剔除速览记录**（`速览: "sp"`）—— 派生环节（时间线/日期图/统计）只吃正式记录
 - norm_prize(v)：賞金 → 円 int（datechart 与 stats 同口径，逐字同一份）
 - write_if_changed(out, payload, signature_keys, label)：内容无变化时跳过写入——
   generated_at 每次运行都不同，照写会让 --ci 每轮产生空 diff 提交（三个脚本原先各自实现同一块）
@@ -25,14 +26,22 @@ def load_basic_horses():
     return data.get("horses", []) if isinstance(data, dict) else []
 
 
-def records_of(data):
-    """races 文件内容 → 记录列表：list 原样；{"races": [...]} 取 races；其余空表。"""
+def records_of(data, calc=False):
+    """races 文件内容 → 记录列表：list 原样；{"races": [...]} 取 races；其余空表。
+
+    calc=True → 剔除**速览记录**（`速览: "sp"`，SP 结果页当天先落的展示用记录）。
+    派生产物（时间线/日期图/统计）一律用 calc=True：速览记录只服务比赛记录列表，
+    进了统计就是「同一场比赛算两次」——db 版本到达后整条替换，此时才进计算（用户 2026-12-01 定稿）。
+    展示侧（比赛记录页）不走本函数，直接读 races 文件原样记录。"""
+    arr = []
     if isinstance(data, list):
-        return data
-    if isinstance(data, dict):
-        arr = data.get("races")
-        return arr if isinstance(arr, list) else []
-    return []
+        arr = data
+    elif isinstance(data, dict):
+        inner = data.get("races")
+        arr = inner if isinstance(inner, list) else []
+    if not calc:
+        return arr
+    return [r for r in arr if not (isinstance(r, dict) and r.get(constants.PREVIEW_KEY) == constants.PREVIEW_VAL)]
 
 
 def norm_prize(v):

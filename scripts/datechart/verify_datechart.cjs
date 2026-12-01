@@ -97,6 +97,9 @@ for (const h of basic.horses) {
     const d = JSON.parse(fs.readFileSync(path.join(ROOT, h.races_file), "utf8"));
     arr = Array.isArray(d) ? d : (d.races || []);
   } catch (e) { continue; }
+  /* 速览记录（`速览: "sp"`，SP 结果页当天先落）不进日期图（同 build_datechart.py 的
+   * artifacts.records_of(calc=True)）→ 期望侧同口径剔除，否则「1:1 对账」会天天报差异。 */
+  arr = arr.filter(r => String(r["速览"] || "") !== "sp");
   for (const r of arr) {
     const d = String(r["日付"] || "");
     if (!d) continue;
@@ -303,6 +306,18 @@ setTimeout(function () {   /* 等 fetch promise 链走完 */
     dpTrigger(); dpClick({ name: "data-latest", v: "1" });
     ym = LAST_MONTH;
     sm = sMonth(ym);
+    /* 数据末月可能**只含别的场地**（例：2026-12-01 用 SP 先落的是地方 NAR 赛果，末月暂无 JRA）→
+     * 「回最新」落点仍是空的。逐月回退到最近一个有当前口径记录的月份，否则 [C2] 起的明细断言全空跑。
+     * 这是断言侧的稳健性处理，不改页面「锚点=当前自然月 / 回最新=RANGE.max」的行为（§183）。 */
+    const prevYm = s => {                                  /* "2026-01" → "2025-12" */
+      const mi = +s.slice(0, 4) * 12 + (+s.slice(5, 7) - 1) - 1;
+      return Math.floor(mi / 12) + "-" + pad2(mi % 12 + 1);
+    };
+    while (!sm.length && ym > FIRST_MONTH) {
+      els["navPrev"].handlers.click[0].call(els["navPrev"]);
+      ym = prevYm(ym);
+      sm = sMonth(ym);
+    }
   }
 
   console.log("[C2] 内嵌比赛表同款明细（PC 19 列 = 基准字段子集，列序随基准 + mb 软分行卡片）");
@@ -392,7 +407,15 @@ setTimeout(function () {   /* 等 fetch promise 链走完 */
   dpTrigger();
   ok(els["dpPanel"].hidden === false, "打开面板（月口径 → 12 月格）");
   ok((String(els["dpPanel"]._html).match(/data-mi=/g) || []).length === 12, "面板 12 个月格");
-  ok(String(els["dpPanel"]._html).includes("dc-dp-cell dis"), "范围外月份禁用（dis）");
+  /* 范围外月份禁用：面板显示锚点所在年 → 该年落在 [FIRST_MONTH, LAST_MONTH] 之外的月格必须 dis。
+   * 期望数量从首末月推导（不硬编码「一定有禁用」：数据末月 = 当年 12 月时，该年 12 格全在范围内，
+   * 2026-12-01 实测踩坑——此时断言反向成立，不报失败） */
+  const panelYear = (els["winLabel"].textContent.match(/\d{4}/) || [String(TODAY.y)])[0];
+  const outCnt = Array.from({ length: 12 }, (_, i) => panelYear + "-" + pad2(i + 1))
+    .filter(m => m < FIRST_MONTH || m > LAST_MONTH).length;
+  const disCnt = (String(els["dpPanel"]._html).match(/dc-dp-cell[^"]*\bdis\b/g) || []).length;
+  ok(disCnt === outCnt, "范围外月份禁用（dis）: " + disCnt + " 格 / 期望 " + outCnt +
+    "（" + panelYear + " 年 · 数据 " + FIRST_MONTH + "~" + LAST_MONTH + "）");
   dpClick({ name: "data-mi", v: "8" });
   ok(els["winLabel"].textContent === "2026年8月", "点「8月」→ " + els["winLabel"].textContent);
   ok(els["dpPanel"].hidden === true, "选中后面板关闭");

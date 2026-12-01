@@ -120,6 +120,15 @@ YJ.raceRows = (function () {
     return '<a class="yj-rlink" href="https://db.netkeiba.com/race/' + encodeURIComponent(id) + '/" target="_blank" rel="noopener">' + n + '</a>';
   }
 
+  /* ---- 速览徽章（2026-12-01 用户定稿）----
+   * `速览: "sp"` = 该场结果由 SP 结果页当天先落（db 马匹成绩页滞后 2~3 天）。
+   * 这类记录**只在比赛记录列表出现**（可被列表筛选维度筛到），不参与任何统计/时间线/日期图；
+   * db 版本到达后由后端整条替换（标记消失 → 徽章自动不见）。样式单一出处 = theme.css .yj-pv。 */
+  function previewBadge(r) {
+    if (!r || r.速览 !== "sp") return "";
+    return '<span class="yj-pv" data-tip="SP 速览：结果当天先落，netkeiba 数据页收录后自动替换为正式记录（暂不计入统计）">速览</span>';
+  }
+
   /* ---- 场地+R 组合文案：阪神9R / 京都5R / 东京1R ---- */
   function venueR(r) {
     var s = (r && r.場名) || "";
@@ -241,13 +250,13 @@ YJ.raceRows = (function () {
     race: {
       th: "レース名", flex: true,
       cls: "px-1 py-1.5 text-center min-w-[80px] whitespace-normal", clsLib: TTL,
-      pc: function (r) { return raceLink(r) + gradeBadge(r.格); },
+      pc: function (r) { return raceLink(r) + gradeBadge(r.格) + previewBadge(r); },
       mbItem: function (r, en, o, lb) {
         var g = gradeBadge(r.格), n = raceLink(r);
         if (!n) return g ? mbi(null, g, { raw: true }) : "";
-        return mbi(null, n, { cls: "yj-race", after: g });
+        return mbi(null, n, { cls: "yj-race", after: g + previewBadge(r) });
       },
-      mbTop: function (r) { return raceLink(r) + gradeBadge(r.格); },
+      mbTop: function (r) { return raceLink(r) + gradeBadge(r.格) + previewBadge(r); },
       min: function (ctx) { return ctx.page(function (en) { return raceMeasure(en, ctx); }); }
     },
     distMerged: {   /* 唯一的「距离」列：跑道+距离合并（草2200 / 泥1500 / 障1000 / AW1000）
@@ -453,7 +462,9 @@ YJ.raceRows = (function () {
     var r = (en && en.r) || en || {};
     var gk = r.格 && G[r.格];
     var pad = (ctx.curFS >= 13.5) ? 8 : 7;
-    return { t: raceNameText(r), x: gk ? (ctx.txt(GLABEL[r.格], ctx.curTH + 1) + 6 + pad * 2) : 0 };
+    /* 速览徽章也参与量宽：否则带徽章的行会把赛事名列挤宽（与表头/其它行不齐） */
+    var pv = (r.速览 === "sp") ? (ctx.txt("速览", ctx.curTH + 1) + 6 + 12) : 0;
+    return { t: raceNameText(r), x: (gk ? (ctx.txt(GLABEL[r.格], ctx.curTH + 1) + 6 + pad * 2) : 0) + pv };
   }
 
   /* ================= 渲染器（表头 / 行 / mb 卡片，三态共用） ================= */
@@ -553,7 +564,7 @@ YJ.raceRows = (function () {
 
   return {
     esc: esc, GRADE: GRADE, G: G, GLABEL: GLABEL, PLACE_BG: PLACE_BG,
-    gradeBadge: gradeBadge, placeBadge: placeBadge,
+    gradeBadge: gradeBadge, placeBadge: placeBadge, previewBadge: previewBadge,
     ninkiBadge: ninkiBadge, ninkiMbCls: ninkiMbCls,
     raceNameText: raceNameText, venueR: venueR, surfaceShort: surfaceShort,
     weight: weight, weightOf: weightOf, horseLink: horseLink,

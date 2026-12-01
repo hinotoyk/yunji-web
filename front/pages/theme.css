@@ -230,16 +230,18 @@
    * 观感仍近文本、不抢行，新标签页打开（race-rows.js raceLink 输出） */
   .yj-rlink{color:inherit;text-decoration:underline;text-decoration-style:dashed;text-decoration-color:#d4d4d4;text-decoration-thickness:1px;text-underline-offset:3px}
   .yj-rlink:hover{text-decoration-color:#a3a3a3}
-  /* 马名语言切换（日文名/英文名 ⇄ 港译名/自译名）：比赛记录页（跨马主表列头 / mb 汇总行）与
+  /* 速览徽章（2026-12-01 用户定稿）：SP 结果页当天先落的记录，db 收录后整条替换（race-rows.js previewBadge）。
+   * 刻意比等级徽章轻一档（虚线描边、无实心底色），不和重赏徽章抢注意力；tooltip 复用 .yj-name-toggle 写法 */
+  .yj-pv{display:inline-block;margin-left:6px;border-radius:100px;padding:1px 6px;font-size:10.5px;font-weight:600;line-height:1.5;color:#0a8f88;border:1px dashed #7fd6d1;background:#eefbfa;vertical-align:1px;white-space:nowrap}  /* 马名语言切换（日文名/英文名 ⇄ 港译名/自译名）：比赛记录页（跨马主表列头 / mb 汇总行）与
    * 日期统计明细（列出马名列头 / 明细标题行）共用同一控件 —— 样式单一出处 = 此处；
    * 带 data-tip 时自绘悬停浮层（与 races.html 的 .filter-chip[data-tip] 同款观感） */
   .yj-name-toggle{display:inline-flex;align-items:center;gap:3px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;letter-spacing:inherit}
   .yj-name-toggle:hover{color:#0aa7a0}
   .yj-name-toggle .yj-name-ico{font-size:12px;opacity:.55;transition:transform .18s}
   .yj-name-toggle:hover .yj-name-ico{opacity:1;transform:rotate(180deg)}
-  .yj-name-toggle[data-tip]{position:relative}
-  .yj-name-toggle[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;font-size:11px;padding:4px 8px;border-radius:6px;white-space:nowrap;z-index:30;box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:400}
-  .yj-name-toggle[data-tip]:hover::before{content:"";position:absolute;top:calc(100% + 1px);left:50%;transform:translateX(-50%);border:5px solid transparent;border-bottom-color:#1f2937;z-index:30}
+  .yj-name-toggle[data-tip],.yj-pv[data-tip]{position:relative}
+  .yj-name-toggle[data-tip]:hover::after,.yj-pv[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;font-size:11px;padding:4px 8px;border-radius:6px;white-space:nowrap;z-index:30;box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:400}
+  .yj-name-toggle[data-tip]:hover::before,.yj-pv[data-tip]:hover::before{content:"";position:absolute;top:calc(100% + 1px);left:50%;transform:translateX(-50%);border:5px solid transparent;border-bottom-color:#1f2937;z-index:30}
 
   /* ---------- 视频回放（§185 / §186 / §187；产出 = race-rows.js video 列 + yj-video.js + 编辑台 editor-table.js） ----------
    * 配色 = B 站品牌粉 #FB7299 及其浅阶（指定品牌色块，例外于「不写死 hex」约定，单一出处 = 此处，

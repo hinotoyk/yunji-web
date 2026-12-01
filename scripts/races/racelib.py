@@ -284,6 +284,34 @@ def cond_from_racedata02(text):
     return _fw2hw_narrow(re.sub(r"[ 　]", "", tail))
 
 
+# ── コース（赛道方向 + 当天使用的 A/B/C/D 段位）──
+# 只有 SP 结果页 RaceData01 有这段信息（db 成绩页该列恒空、db 比赛页也没有），
+# 形如 `13:25発走 / 芝2400m 右 外 C / 天候…`（2026-10 改版后括号已去掉；
+# 改版前是 `芝1600m (左 A)`）。两个形态统一在下面这一处解析，勿在调用点各写一条正则。
+_COURSE_RE = re.compile(r"^(?:右|左)(?:外|内)?[A-D]?$")
+
+
+def course_from_racedata01(text):
+    """RaceData01 文本 → `コース`（`右外C` / `左A` / `右`）；取不到 → 空串。
+
+    口径：距离后面的第一段（`/` 之前）。净如 `右 外 C` → `右外C`、`(左 A)` → `左A`。
+    非「左右方向」文本（如障害的 `芝→ダート` 切换说明）一律不写，避免脏值进筛选维度。"""
+    s = re.sub(r"[\s\u3000]+", " ", text or "")
+    m = re.search(r"(?:芝|ダ|障|障芝)\s*(\d+)m", s)
+    if not m:
+        return ""
+    rest = s[m.end():].split("/")[0]
+    tok = re.sub(r"[\s\u3000]+", "", rest).strip("()（）")
+    if _COURSE_RE.match(tok):
+        return tok
+    cm = re.search(r"[（(]([^()（）]*)[)）]", rest)     # 改版前括号形态兜底
+    if cm:
+        tok = re.sub(r"[\s\u3000]+", "", cm.group(1))
+        if _COURSE_RE.match(tok):
+            return tok
+    return ""
+
+
 def _class_token(name):
     """从比赛名提取班赛クラス token（1勝クラス/2勝クラス/3勝クラス/新馬/未勝利/オープン），
     重赏后缀存在时返回空（由图标映射处理）。"""

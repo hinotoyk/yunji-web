@@ -346,7 +346,8 @@ def main():
             data = json.loads(f.read_text(encoding="utf-8"))
         except FileNotFoundError:
             data = []
-        arr = sorted(artifacts.records_of(data), key=lambda x: str(x.get("日付") or ""))   # 与前端旧逻辑一致：先按日付升序再算「首个」
+        # calc=True：速览记录（SP 当天先落，`速览: "sp"`）只服务比赛记录列表，不生成时间线事件
+        arr = sorted(artifacts.records_of(data, calc=True), key=lambda x: str(x.get("日付") or ""))   # 与前端旧逻辑一致：先按日付升序再算「首个」
         races_by_id[h["id"]] = arr
 
     # 自动事件：转渲染事件的同时生成排序键（build_events 内部 out.sort 只保证「首个」判定的
