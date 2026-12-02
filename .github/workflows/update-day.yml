@@ -51,6 +51,8 @@ jobs:
       - name: 组装 --day 参数（定时跑 auto 漏赛日检测；手动可指定任意日期 + 转正窗口）
         id: args
         run: |
+          # 风控体检的窗口起点（= 本 job 开始时刻；runner 是 UTC，与 fetch_log 的 ts 同源）
+          echo "RUN_START=$(date -u '+%Y-%m-%d %H:%M:%S')" >> "$GITHUB_ENV"
           D="${{ inputs.dates }}"
           # 定时统一跑 auto：从库内最新日付+1 逐日探测 netkeiba 到今天，赛日全扫。
           # 不再取「当天」——GitHub cron 延迟跨过北京午夜时 date 会取到次日，导致漏抓
@@ -100,6 +102,12 @@ jobs:
             "https://api.github.com/repos/${{ github.repository }}/actions/workflows/deploy.yml/dispatches" \
             -d '{"ref":"main"}' \
             && echo "::notice::已触发 deploy.yml 重新部署"
+
+      # 风控体检：**红但不拦**（与 update-data.yml 同款）—— 数据已提交、已部署，只判定本轮是否被
+      # 上游限流（域级熔断 / 抓取失败率 > 10%），命中就标红提醒，不拦数据。
+      # ⚠ 故意不加 if: always()：前面步骤已失败时没必要再判定，也不该掩盖原始错误。
+      - name: 风控体检（被限流则标红，数据已提交不受影响）
+        run: python scripts/run_health.py --fail --since "$RUN_START"
 
       - name: 上传运行日志
         if: always()

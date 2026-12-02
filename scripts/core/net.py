@@ -88,6 +88,12 @@ def _trip(host):
     _broken[host] = n
     if n == BREAKER_THRESHOLD:
         print(f"⚠ {host} 连续 {n} 次被拒（403 / 空响应 400 / CDN 404）→ 本次运行熔断，不再请求该域", flush=True)
+        log_breaker(host, n)
+
+
+def breaker_tripped():
+    """本次运行已熔断的域名（进程内状态；跨进程请读 fetch_log 的 status=="BREAKER"）。"""
+    return [h for h, n in _broken.items() if n >= BREAKER_THRESHOLD]
 
 
 def reset_breaker():
@@ -211,6 +217,31 @@ def log_fetch(url, status, dur, retries, note="", strip_bases=None):
         _trim_counter += 1
         if _trim_counter % TRIM_CHECK_EVERY == 1:
             trim_fetch_log()
+    except Exception:
+        pass
+
+
+def log_breaker(host, n):
+    """把「域级熔断」作为一条风控事件写进 fetch_log（`status: "BREAKER"`）。
+
+    为什么落盘而不只 print：熔断发生在抓取子进程里，编排层 / CI 是另一个进程 —— 跨进程只能
+    靠数据文件传递信号（`scripts/run_health.py` 据此把 run 判红）。同时让「哪几天被限流、
+    封了哪个域」在日志里可回溯（trim 与其他行同规则，同样 60 天滚动）。"""
+    try:
+        log = constants.DATA_DIR / "fetch_log.jsonl"
+        constants.DATA_DIR.mkdir(parents=True, exist_ok=True)
+        record = {
+            "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "script": Path(sys.argv[0]).name,
+            "host": host,
+            "path": "",
+            "status": "BREAKER",
+            "dur_s": 0,
+            "retries": 0,
+            "note": f"连续 {n} 次被拒（403 / 空响应 400 / CDN 404）→ 本次运行熔断",
+        }
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
     except Exception:
         pass
 

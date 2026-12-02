@@ -77,6 +77,7 @@
 - **缓存 + 合并**：抓取脚本只写 `data/_tmp/{basic,races}/`，merge 时统一写 `basic.json` 并删缓存 → 可并发、无覆盖。
 - **风控**：按域限速（0.8~1.2 抖动）+ `data/fetch_log.jsonl` 统一日志（逐行 JSON，入库可追踪，`.gitattributes` merge=union 扛并发 rebase，按 60 天滚动裁剪）。
 - **限流的三种面孔**：403 / 400+空体 / **CloudFront 404 存根**（`X-Cache: Error from cloudfront`，196 字节 Apache 页，被限流时连 db 首页都 404 —— 2026-12-01 run #111 实测 44 匹「抓取失败」全是它，不是 id 坏了）。三者统一按「被拒」处理：退避重试，**连续 3 次即域级熔断**，后续 URL 当场快速失败，不再白打（对已经拒绝我们的主机持续轰炸只会延长封禁）；真 404（netkeiba 自己的 404 页）不重试、不计熔断。
+- **限流要留痕，但不拦数据（「红但不拦」，2026-12-01 定稿）**：熔断事件写进 `fetch_log.jsonl`（`status: "BREAKER"`，跨进程信号），`scripts/run_health.py` 读它 + `races_report.md` 的失败率 + 日志口径的域失败率，命中红线就**退出码 1 把 run 标红** —— 但位置在「提交数据 / 触发部署」**之后**，数据照常落库。判断依据：被限流时抓到的是「半份但正确」的数据，丢掉比留着更亏（次日判变自动补漏抓的马），而「全绿但静默漏抓」比失败更难发现。代价是 `status`/`video-task` 当天不跑（它们挂在 `workflow_run.conclusion == 'success'` 上）。
 - **离线脚本零第三方依赖（硬规）**：`core/*` 与 `common.py` 模块顶层禁止 import 第三方包（requests/bs4 只在发请求处惰性导入）——否则 Pages deploy 的 merge 步会在没装 requests 的 runner 上炸。
 - **人工值**：`manual_overrides.json`（马字段）/ `timeline_manual.json`（时间线节点）/ `races_manual.json`（比赛配图）——两管线合并收尾都套 `manual.apply_overrides`；**直接改 `basic.json` 会被次日 CI 抹掉**。
 - **判变 = 变化 ∪ 缺失**：成绩抓取目标 = 通算成績变化 ∪ 无 races 文件 ∪ 数据缺失，自动补拉。

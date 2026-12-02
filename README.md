@@ -162,6 +162,9 @@
 | `python run_update.py --repair-course` | 修 `コース` 空值：按 race_id 重抓 SP 结果页回填（只有 SP 页有这个字段，db 页没有） |
 | `python run_update.py --check [--fix]` | 一致性校验（附「数据体检」报告，不阻断流程） |
 
+**被限流时 run 会变红（红但不拦）**：`update-data` / `update-day` 末尾都有一步「风控体检」（`python scripts/run_health.py --fail`）—— 域级熔断（某域连续 3 次被拒）或抓取失败率 > 10% 时退出码 1，把 run 标红；**数据在这之前已经提交并部署**，所以红 ≠ 数据坏，只是「这轮是半份数据，漏抓的马次日判变会自动补」。本地随时可跑 `python scripts/run_health.py` 看当轮体检（默认按报告生成时间倒推 6h 的窗口）。
+⚠ 连带效应：`status` / `video-task` 的 job 条件是 `update-data` 成功结束，所以 update-data 变红当天这两个不跑（抹消馬簿是 2 周滚动窗口，漏一天可接受，连续漏要手动 dispatch 补）。
+
 ⚠ `--init` / `--races-force` 会删空或覆盖 `data/`，先备份。人工值只写 `data/manual_overrides.json`：`data/basic.json` 是合并产物，手改会被下一轮 merge 覆盖。
 
 **本地预览**：`cd front && npm run build` → `python serve.py`（端口 9090，必须 http 访问；`file://` 下取不到数据）。
