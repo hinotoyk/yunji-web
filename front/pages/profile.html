@@ -11,10 +11,35 @@
 <style>
 /* 仅布局微调（骨架无法用 utility 表达的部分，如 iframe 初始高度）
  * 详情为「上中下」一体式版面：无卡片、无分割线，靠留白/背景层次/字体层级分区。
- * iframe 均无外框，嵌入内容与页面融为一体；高度由 fitFrames() 自适应。 */
+ * 比赛记录仍用 iframe（内容长、独立滚动），高度由 fitFrames() 自适应；
+ * 血统卡已改本页直渲（§197），不再有 .pedframe。 */
 .raceframe{height:520px}
-.pedframe{height:200px}
-@media (max-width:768px){ .raceframe{height:520px} .pedframe{height:200px} }
+@media (max-width:768px){ .raceframe{height:520px} }
+
+/* ── 血统卡（§197）：严格三栏对齐 ─────────────────────────────────────────
+ * 为什么不再用 iframe：iframe 是替换元素，自身高度是写死的 px、内容高度也不参与父级
+ * intrinsic 计算，只能让 JS 反推「父栏高度」；而父栏又被 items-stretch 拉成最高栏，
+ * 于是 iframe→card→wrapper→minH 互相引用，收敛到一个自洽但错的值，差值随宽度/马匹漂移
+ * （用户截图里底边那一截就是这个）。现在改成同文档直渲：
+ *   · 内容层 position:absolute（不参与卡片 intrinsic 高度）→ 卡片高度只由 flex 行给；
+ *   · 三栏拿到的是**同一个 used height**（照片/资料表/血统卡），上下边框必然同像素行；
+ *   · 零 JS 量高、零 resize 重算、零时序竞态。
+ * 数据不越界：网格 flex:1 吸收剩余高度（行高 minmax(0,1fr)，空间不够时压缩而非溢出），
+ * 底条 flex:none 钉在卡片底边，名字自身 ellipsis。 */
+.pedcard{position:relative;min-width:0}
+.pedcard>.pcard-body{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0;padding:12px}
+/* 网格保持紧凑行高（17px）不长胖：卡片富余高度由 .pfoot 的 margin-top:auto 吃掉，
+ * 空白落在「网格与底条之间」——这是留白，不是空块；若改用 1fr 均分，种马格（跨 8 行）会变成
+ * 一块几十像素高的大蓝块，反而更空。
+ * 行高写 minmax(0,17px) 而不是 17px：底条在窄卡会折行（4 条クロス 1 列 = 96px），
+ * 不够时让 16 行各让 0.4px 吸收，而不是把最后几行裁掉。富余时仍封顶 17px、不拉伸。 */
+.pedcard .pside-simple{flex:0 1 auto;min-height:0;grid-auto-rows:minmax(0,17px)}
+.pedcard .pfoot{flex:none;min-height:0}
+/* mb 单列堆叠：没有「行高」可借，内容层回落普通流，卡片按内容自然高 */
+@media (max-width:767.98px){
+  .pedcard>.pcard-body{position:static}
+  .pedcard .pside-simple{flex:none;grid-auto-rows:17px}
+}
 </style>
 </head>
 <body class="bg-background text-foreground antialiased">
@@ -138,30 +163,48 @@ function sexBadge(v){
   return esc(v||"—");
 }
 
-/* iframe 高度自适应：嵌入内容随内容伸缩，避免无边框下的空白框。
- * 血统图(pedframe)：高度取 max(内容高, 所在栏高) —— 内容矮时填满右栏与资料表对齐，内容高时撑开整块 */
+/* 比赛记录 iframe 高度自适应：嵌入内容随内容伸缩，避免无边框下的空白框。
+ * ★ 血统卡 §197 起不再用 iframe（同文档直渲，高度由 flex 行给），此处只管 .raceframe。
+ *   历史教训：iframe 高度只能靠 JS 反推父栏，而父栏被 items-stretch 拉成最高栏 →
+ *   iframe→card→wrapper→minH 自引用，收敛到一个自洽但错的值，差值随宽度/马匹漂移。
+ *   凡是「必须量出来才能对齐」的布局，都会在某个宽度下量错；能交给 flex 就别量。 */
 function fitFrames(){
-  [".pedframe",".raceframe"].forEach(function(sel){
-    var fr=document.querySelector(sel);
-    if(!fr) return;
-    var tries=0;
-    (function tick(){
-      if(tries++>50) return;
-      try{
-        var w=fr.contentWindow, d=w&&w.document;
-        if(!d) return;
-        var h=Math.max(d.body?d.body.scrollHeight:0, d.documentElement?d.documentElement.scrollHeight:0);
-        if(h>40 && Math.abs(h-fr.offsetHeight)>2){
-          var minH=0;
-          if(sel===".pedframe"){
-            var card=fr.closest?fr.closest(".pedcard"):null;
-            if(card) minH=Math.max(0,card.offsetHeight-24); /* p-3 上下 padding 各 12px */
-          }
-          fr.style.height=Math.min(Math.max(h,minH),1400)+"px";
-        }
-      }catch(e){}
-      setTimeout(tick,180);
-    })();
+  var fr=document.querySelector(".raceframe");
+  if(!fr) return;
+  var tries=0;
+  (function tick(){
+    if(tries++>50) return;
+    try{
+      var w=fr.contentWindow, d=w&&w.document;
+      if(!d) return;
+      var h=Math.max(d.body?d.body.scrollHeight:0, d.documentElement?d.documentElement.scrollHeight:0);
+      if(h>40 && Math.abs(h-fr.offsetHeight)>2) fr.style.height=Math.min(h,4000)+"px";
+    }catch(e){}
+    setTimeout(tick,180);
+  })();
+  /* 改窗口宽 → 内容换行变化 → 高度变化，需重算。只绑一次；防抖 200ms */
+  if(!fitFrames._tmBound){
+    fitFrames._tmBound=true;
+    var tm=0;
+    window.addEventListener("resize",function(){ clearTimeout(tm); tm=setTimeout(fitFrames,200); });
+  }
+}
+
+/* 血统简易版（§197）：直接渲染进 .pcard-body，不再走 iframe。
+ * 完整 5 代仍在顶层弹窗（§149.2：弹窗不能困在小框里）——有外壳转给外壳，直开本页本地兜底。
+ * 切马保护：异步回来时比对 dataset.hid，过期结果直接丢弃（否则连点两匹马会串档）。 */
+function renderPedSimple(id, title){
+  var box=document.getElementById('pedSimple');
+  if(!box || !(window.YJ && YJ.pedigree)) return;
+  box.dataset.hid=String(id);
+  box._ped=null; box._title=title;
+  YJ.pedigree.load(id, YJ_DATA.url('pedigree/')).then(function(ped){
+    if(box.dataset.hid!==String(id)) return;
+    box.innerHTML=YJ.pedigree.simpleHTML(ped);
+    box._ped=ped; box._title=title;
+  }).catch(function(e){
+    if(box.dataset.hid!==String(id)) return;
+    box.innerHTML='<div class="flex h-full items-center justify-center text-[12.5px] text-muted-foreground">血统加载失败（'+esc(e.message)+'）</div>';
   });
 }
 
@@ -935,17 +978,23 @@ function render(h){
     fi(t("生産牧場"), esc(hv.生産牧場||"—"))+
     fi(t("セリ取引価格"), esc(hv.セリ取引価格||"—"))+
   '</div>';
-  /* 血统图：fitFrames 撑到 max(内容高度, 右栏高度)，内容矮时填满对齐资料表、内容高时撑开整块 */
-  var pedBlock='<div class="pedcard overflow-hidden rounded-[10px] border border-border bg-card">'+
-    '<div class="p-3 relative"><iframe class="pedframe w-full bg-background" src="pedigree.html?embed=1" title="血统图"></iframe></div>'+
+  /* 血统图（§197）：同文档直渲，不再用 iframe —— 卡片高度由 flex 行给（与照片/资料表同一个
+   * used height），三栏底边严格同像素行；内容层 absolute 见 style 里 .pcard-body 的注释。
+   * 完整 5 代入口在底条 .pfoot 里（pedigree.js simpleFoot），点击整卡弹顶层弹窗。 */
+  var pedBlock='<div class="pedcard min-w-0 flex-1 overflow-hidden rounded-[10px] border border-border bg-card">'+
+    '<div class="pcard-body" id="pedSimple">'+
+      '<div class="flex h-full items-center justify-center gap-2 text-[12px] text-muted-foreground">'+
+        '<span class="inline-block h-3 w-3 animate-spin rounded-full border-2 border-muted-foreground/25 border-t-primary"></span>加载中…</div>'+
+    '</div>'+
   '</div>';
   /* 上段宽度比例（PC）：左中右三栏 1:1:1 等高（照片 / 基本信息 / 血统图）。
-   * 容器等高由 items-stretch 保证，总高度以基本资料表为基准；
+   * 容器等高由 items-stretch 保证，总高度由「内容最高的那一栏」决定（通常是资料表；
+   * 血统卡内容 absolute 不参与，所以永远不会把行撑高 → 数据不可能越界）。
    * mb 端退回单列纵向 max-md:flex-col。 */
   var basicBlock='<div class="mt-6 flex items-stretch gap-6 max-md:flex-col max-md:gap-4">'+
     avatarHTML(h.photo)+
     '<div class="min-w-0 flex-1">'+info+'</div>'+
-    '<div class="min-w-0 flex-1">'+pedBlock+'</div></div>';
+    pedBlock+'</div>';
 
   /* ── 中段 · 数据概览（v11 色带方案 · S9 晨雾光晕：渐变描边+径向雾，成绩|三率|三赏金一条带；皮肤见 theme.css .yj-ov-*）── */
   /* 比率：n/total → "40%"；total 0 → "—" */
@@ -1091,18 +1140,20 @@ function render(h){
 
   /* 内嵌 iframe 加载遮罩（§149）：盖住子页文档加载 + 首次取数期；子页 ready 消息 / load 兜底后淡出 */
   if (YJ.ui && YJ.ui.frameSpin) {
-    [".raceframe",".pedframe"].forEach(function(sel){
-      var fr=document.querySelector(sel);
-      if(fr) YJ.ui.frameSpin(fr);
-    });
+    var rf0=document.querySelector(".raceframe");
+    if(rf0) YJ.ui.frameSpin(rf0);
   }
 
-  /* 通知内嵌 races / 血统联动 */
+  /* 通知内嵌 races 联动（血统卡 §197 起在本页直渲，不再需要 postMessage） */
   YJ.bus.broadcast(h.id);
-  [".raceframe",".pedframe"].forEach(function(sel){
-    var fr=document.querySelector(sel);
-    if(fr && fr.contentWindow) fr.contentWindow.postMessage({type:"yj:horse", id:h.id},"*");
-  });
+  var rf=document.querySelector(".raceframe");
+  if(rf && rf.contentWindow) rf.contentWindow.postMessage({type:"yj:horse", id:h.id},"*");
+
+  /* 血统简易版：本页渲染（FNo / クロス 底条随 simpleHTML 一起来） */
+  renderPedSimple(h.id, title+' · 血统图');
+
+  /* 比赛记录 iframe 高度自适应 */
+  fitFrames();
 
   /* iframe 高度自适应（与嵌入内容融为一体，避免空白框） */
   fitFrames();
@@ -1167,6 +1218,21 @@ YJ.selector.init({
     if(navigator.clipboard&&navigator.clipboard.writeText){
       navigator.clipboard.writeText(txt).then(done,fallback);
     }else fallback();
+  });
+  /* 血统卡整卡点击 → 完整 5 代弹窗（§197：卡片在本页直渲，点击不再由子页 iframe 转发）。
+   * 弹窗仍必须在顶层渲染（§149.2 遮罩要盖住外壳侧栏）：
+   *   有外壳 → postMessage 给父页，由外壳 openModal；直开本页 → 本地兜底。 */
+  bd.addEventListener('click',function(e){
+    var card=e.target&&e.target.closest?e.target.closest('.pedcard'):null;
+    if(!card) return;
+    var box=card.querySelector('.pcard-body');
+    if(!box||!box._ped) return;
+    var msg={type:"yj:pedigreeFull", ped:box._ped, title:box._title};
+    if(window.parent&&window.parent!==window){
+      try{ window.parent.postMessage(msg,"*"); }catch(err){}
+    }else if(window.YJ&&YJ.pedigree){
+      YJ.pedigree.openModal(box._ped, box._title);
+    }
   });
 })();
 

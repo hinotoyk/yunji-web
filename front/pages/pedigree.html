@@ -10,7 +10,12 @@
 <link rel="stylesheet" href="theme.css">
 <style>
 /* embed 模式：贴满 iframe 宽度并去掉页级留白，还原 profile 内嵌时的样式 */
-#page.embed{max-width:none;padding:0}
+#page.embed{max-width:none;padding:0;min-height:100%}
+/* 内嵌时让 #pedBody 撑满 iframe 高度并纵向排布：底条（FNo/クロス/完整版入口）
+ * 靠 .pfoot 的 margin-top:auto 贴住卡片底边，网格与底条之间的空白不会堆在卡片下方；
+ * 内容比 iframe 高时 scrollHeight 变大，父页 fitFrames() 照常把 iframe 撑高。 */
+#page.embed #body,#page.embed #pedBody{height:100%}
+#page.embed #pedBody{display:flex;flex-direction:column}
 </style>
 </head>
 <body class="bg-background text-foreground antialiased">
@@ -35,7 +40,12 @@ var sexOf = YJ.util.sexOf;  /* 当前性别（性別_当前 优先，回退官�
 
 var EMBED = /[?&]embed=1/.test(location.search);
 var PAGE = document.getElementById("page");
-if (EMBED) PAGE.classList.add("embed");
+if (EMBED) {
+  PAGE.classList.add("embed");
+  /* 高度链路 html→body→#page→#body→#pedBody 全部 100%，底条才能贴底（见上方 <style>） */
+  document.documentElement.style.height = "100%";
+  document.body.style.height = "100%";
+}
 
 /* 血统区块：简约 2 代 + 点击弹窗完整 5 代（样式与 profile 内嵌一致） */
 function renderPedigree(h){
@@ -69,8 +79,9 @@ function renderPedigree(h){
   (function(){
     var pedBody = document.getElementById("pedBody");
     YJ.pedigree.load(h.id, YJ_DATA.url('pedigree/')).then(function(ped){
-      pedBody.innerHTML = YJ.pedigree.simpleHTML(ped) +
-        '<div class="mt-2 text-[12px] text-secondary-foreground">点击查看 <b class="font-medium text-primary">完整 5 代血统图</b> →</div>';
+      /* 底条（FNo / クロス / 「完整 5 代血统图 →」入口）已并入 simpleHTML 的 .pfoot 内，
+       * 这里不再单独拼链接，避免两处文字重复。 */
+      pedBody.innerHTML = YJ.pedigree.simpleHTML(ped);
       if (EMBED) {
         /* 内嵌在 profile 中：弹窗不能困在 iframe 小框内，通知父页面在本页弹出完整版 */
         pedBody.addEventListener("click", function(){

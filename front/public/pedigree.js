@@ -2,7 +2,7 @@
  * 逻辑与原版完全一致（简约 2 代 / 完整 5 代 / 弹窗）；
  * 视觉全部用 Tailwind utility 类实现，grid-row 动态值走 inline style。
  * API 与原版相同：
- *   YJ.pedigree.load / simpleHTML / fullHTML / openModal / bindSimple
+ *   YJ.pedigree.load / simpleHTML / simpleFoot / contentHeight / fullHTML / openModal / bindSimple / parseCross
  */
 window.YJ = window.YJ || {};
 YJ.pedigree = (function () {
@@ -57,16 +57,79 @@ YJ.pedigree = (function () {
     return out.join("");
   }
 
-  /* 简约版：前 2 代（父上母下，紧凑适配容器） */
+  /* クロス 串 → [{name, short, code}]。JBIS 血统页格式：
+   *   "Storm Cat(USA) ：M3×S5 Halo(USA) ：S4×M5"
+   * 名字里可能有空格（Hail to Reason / Mr. Prospector），所以必须按「名(国) ：世代」整体匹配，
+   * 不能用空格 split（会在 "Hail to" 处切错）。同名祖先只出现一次，条数 = 祖先个数。 */
+  function parseCross(s) {
+    var out = [], re = /([^：]+?\([A-Z]{2,3}\))\s*：\s*([0-9SM×]+)/g, m;
+    while ((m = re.exec(s || ""))) {
+      out.push({
+        name: m[1].trim(),
+        short: m[1].replace(/\s*\([A-Z]{2,3}\)$/, "").trim(),
+        code: m[2].trim()
+      });
+    }
+    return out;
+  }
+
+  /* 简约版底部条（FNo + 完整 5 代入口 / クロス 两列小表）：
+   * - FNo / クロス 本来只在完整版弹窗里，简单版这块空白被问「能不能放这里」→ 放精简版；
+   * - 整串正文（最长 122 字符）在 320px 窄栏会折 3~5 行、标签被挤断，故拆成 2 列
+   *   「名 + 世代」小表，去掉国别后缀（全名留 title），hover/弹窗仍可看全串；
+   * - 底部 margin-top:auto 见注入 CSS：卡片被拉高时空白留在网格与底条之间，底条贴卡片底边。 */
+  function simpleFoot(ped) {
+    var cr = (ped && ped.cross) || "";
+    var items = parseCross(cr);
+    var fno = (ped && ped.fno)
+      ? '<span class="pfno" title="家族编号"><b>FNo</b> ' + esc(ped.fno) + '</span>'
+      : "";
+    var rows = items.length
+      ? '<div class="pcross">' + items.map(function (x) {
+          return '<div title="' + esc(x.name + " ：" + x.code) + '"><span>' + esc(x.short) + '</span><i>' + esc(x.code) + '</i></div>';
+        }).join("") + '</div>'
+      : '<div class="pcross"><div class="pnone">无クロス</div></div>';
+    /* 头部只留「FNo 胶囊 + 完整 5 代入口」两项并排：原先的「クロス」标签已删（祖先列表本身自明），
+     * 入口文案从右端挪到标签原位 —— 窄卡里靠右会与折行的祖先名抢视线，靠左紧接 FNo 更像一句话。 */
+    return '<div class="pfoot">' +
+      '<div class="pfoot-h">' + fno +
+        '<span class="plink">完整 5 代血统图 <b>→</b></span>' +
+      '</div>' + rows +
+    '</div>';
+  }
+
+  /* 简约版：前 2 代（父上母下，紧凑适配容器）+ 底部 FNo/完整 5 代入口/クロス */
   function simpleHTML(ped) {
     var p = (ped && ped.pedigree) || {};
     var f = p.父 || [], m = p.母 || [];
-    if (!f.length && !m.length) return '<div class="py-2.5 text-[13px] text-muted-foreground">暂无血统数据</div>';
+    var foot = simpleFoot(ped);
+    if (!f.length && !m.length) return foot + '<div class="py-2.5 text-[13px] text-muted-foreground">暂无血统数据</div>';
     var grid = '<div class="pside pside-simple">' +
       side(f, 0, 2, 8) +
       side(m, 8, 2, 8) +
     '</div>';
-    return grid;
+    return grid + foot;
+  }
+
+  /* 内嵌时的「内容自然高」（父页 fitFrames 用来决定卡片该不该长高）：
+   * ★ 不能用 documentElement.scrollHeight —— embed 模式下 html/body/#page/#body/#pedBody 全链路
+   *   height:100%（底条贴底所需），文档高度会被 iframe 当前高度反喂：一旦某次撑高，内容高就永远
+   *   等于 iframe 高、再也降不回来（卡片只会越撑越大）。故按 #pedBody 的子元素逐个求和 + gap + padding。 */
+  function contentHeight() {
+    var pb = document.getElementById("pedBody");
+    if (!pb) return 0;
+    var cs = getComputedStyle(pb);
+    var gap = parseFloat(cs.rowGap || cs.gap) || 0;
+    var h = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    var n = 0;
+    for (var i = 0; i < pb.children.length; i++) {
+      var el = pb.children[i];
+      if (!el.offsetHeight) continue;
+      h += el.getBoundingClientRect().height;
+      n++;
+    }
+    if (n > 1) h += gap * (n - 1);
+    return Math.ceil(h);
   }
 
   /* 完整版：父母各 5 代 */
@@ -201,6 +264,27 @@ document.addEventListener("click", function (e) {
 .pside-simple .pcell .name{font-size:11.5px}
 .pside-simple .pcell .meta{font-size:8px}
 
+/* 简约版底条：FNo + 完整 5 代入口（同一行）· クロス 两列小表
+ * 用 margin-top:auto 把它钉在卡片底部——卡片比内容高时（profile 三栏等高），
+ * 空白留在网格与底条之间，而不是卡片下方的「假空白」。 */
+.pfoot{margin-top:auto;padding-top:6px;border-top:1px dashed #ececec;font-size:10.5px;line-height:1.45;color:#525252;container-type:inline-size}
+.pfoot-h{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.pfno{display:inline-flex;align-items:baseline;gap:3px;border:1px solid #d4d4d4;border-radius:99px;padding:0 6px;font-size:10px;line-height:16px;background:#fafafa;color:#404040;flex:none}
+.pfno b{color:#0aa7a0;font-weight:700}
+.plink{font-size:10.5px;color:#525252;white-space:nowrap;flex:none}
+.plink b{color:#0aa7a0;font-weight:500}
+.pcross{display:grid;grid-template-columns:1fr 1fr;gap:1px 10px;margin-top:4px}
+.pcross>div{display:flex;align-items:baseline;gap:3px;min-width:0;font-size:10px;line-height:15px}
+.pcross span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#404040}
+.pcross i{font-style:normal;color:#8a8a8a;font-size:9px;flex:none}
+.pcross .pnone{color:#a3a3a3}
+/* 列数看「底条自身宽度」而不是视口：profile 三栏时卡片只有 ~230px，用 @media 会按视口 1440
+ * 误判成 4 列，把 Storm Cat / Halo 全压成「S·」「H·」（iframe 时代靠 iframe 宽度蒙对过）。
+ * 容器查询：窄卡 2 列、独立血统页/宽卡 4 列；卡片再窄到 240px 以下（三栏被挤）改 1 列，
+ * 宁可多占一行也不把每格压成「Norther…」。不支持容器查询的浏览器一律 2 列（安全降级）。 */
+@container (min-width:560px){.pcross{grid-template-columns:repeat(4,1fr)}}
+@container (max-width:239px){.pcross{grid-template-columns:1fr}}
+
 /* 弹窗横滚体：iOS 惯性滚动（触屏横滑更顺） */
 .pg-modal-body{-webkit-overflow-scrolling:touch}
 `;
@@ -208,5 +292,5 @@ document.addEventListener("click", function (e) {
   st.textContent = css;
   document.head.appendChild(st);
 
-  return { load, simpleHTML, fullHTML, openModal, bindSimple };
+  return { load, simpleHTML, simpleFoot, contentHeight, fullHTML, openModal, bindSimple, parseCross };
 })();
