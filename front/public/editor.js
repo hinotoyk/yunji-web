@@ -96,7 +96,6 @@ YJ.editor = (function () {
   var INPUT = "yj-ed-in";
   /* 紧凑下拉 = 与 selector compact 框同规格（h-26px / 10px 圆角 / 12px 字，§82.12）：
    * utility 层在 components（.yj-ed-in）之后 → h/rounded/text 覆盖生效（同旧 h-8 覆盖机制） */
-  var SEL_CMP = "yj-ed-sel text-[13px]";   /* §151：下拉统一走 yj-ed-sel（appearance-none + 自绘箭头） */
   var BADGE_PIN = "yj-ed-state yj-ed-state--pin";
   var BADGE_DIRTY = "yj-ed-state yj-ed-state--dry";
   var BADGE_WARN = "yj-ed-state yj-ed-state--dry";
@@ -136,6 +135,8 @@ YJ.editor = (function () {
       err: "", report: null, del: -1, log: [], tlPhotos: {},
       base: null,   /* §151：远端盘上原值快照（净效果判定用——加了又删 = 不算改动） */
       refHorse: "", refRace: "", bundle: null, bundleFor: "",
+      /* §202/§203 选赛面板态（两处各一组，不混用）：raceOpen/raceQ = 引用比赛节点；rmOpen/rmQ = 比赛配图 */
+      raceOpen: false, raceQ: "", rmOpen: false, rmQ: "",
       /* 比赛人工配图（§82.9）：raceManual = 盘上 races_manual.json；racePanel/raceHorse/raceSel = 面板选择态；
        * raceLog = 压缩日志；racePhUrl = 草稿图 objectURL 缓存（race_id → url）；改动本体在草稿箱 d.racePh */
       raceManual: {}, racePanel: false, raceHorse: "", raceSel: "", raceLog: [], raceBusy: false, racePhUrl: {} },
@@ -2185,6 +2186,7 @@ YJ.editor = (function () {
   function openTLEdit(idx, kind) {
     state.tl.edit = { idx: idx, kind: idx < 0 ? (kind || "free") : "", ev: cloneEvent(idx < 0 ? {} : state.tl.events[idx]) };
     if (idx < 0 && state.tl.edit.kind === "race") { state.tl.refHorse = ""; state.tl.refRace = ""; }
+    state.tl.raceOpen = false; state.tl.raceQ = "";   /* §202：换节点 / 新开表单都收起选赛面板 */
     state.tl.tagEdit = -1;                  /* §150：换节点 = 收起标签编辑态 */
     state.tl.err = "";
     renderTL();
@@ -2329,43 +2331,46 @@ YJ.editor = (function () {
     var rows = (hid && state.tl.bundle) ? rmRaceRows() : null;
     var loading = hid && !state.tl.bundle;
     var cur = sel ? rmCurrent(sel) : null;
-    var dis = state.tl.raceBusy ? " disabled" : "";
-    var pick2 = "";
-    if (hid) {
-      /* 选项值 = rmKeyOf(r, hid)（races_manual 键：race_id / 台账场虚拟键 "@马id@日付"，§82.22）——
-       * §82.21 修：原来用 bundle 行下标当键，跨马下标相撞会静默覆盖别的草稿、盘上已配置也认不出；
-       * 台账场（无 race_id）与人工荣誉节点同类，同样可配图，标「台账」区分 */
-      pick2 = '<select data-rmrace class="' + SEL_CMP + ' w-[380px] max-w-full"' + (loading ? " disabled" : "") + ">" +
-        '<option value="">' + (loading ? "比赛清单加载中…" : "STEP 2 · 选那场比赛…") + "</option>" +
-        (rows || []).map(function (r) {
-          var key = rmKeyOf(r, hid);
-          var label = String(r.日付 || "") + " " + String(r.レース名 || "") + (r.格 ? "（" + r.格 + "）" : "");
-          if (!key) return '<option value="" disabled>' + esc(label) + " · 无日付（无法定位场次）</option>";
-          return '<option value="' + esc(key) + '"' + (key === sel ? " selected" : "") + ">" +
-            esc(label + (key.charAt(0) === "@" ? " · 台账" : "")) + "</option>";
-        }).join("") + "</select>";
+    var curRow = rows ? rmRaceCurRow(rows) : null;
+
+    /* §203 选比赛：与「引用比赛节点」共用同一套自绘面板（旧版原生 select 既无着順、格还重复两遍） */
+    var pickBlock;
+    if (!hid) {
+      pickBlock = '<div class="rounded-lg border border-dashed border-border bg-card px-3 py-2.5 text-[12px] text-muted-foreground">先选马，这里会列出它跑过的所有比赛</div>';
+    } else if (loading) {
+      pickBlock = '<div class="rounded-lg border border-border bg-card px-3 py-2.5 text-[12px] text-muted-foreground">比赛清单加载中…</div>';
+    } else {
+      pickBlock = racePickerHTML("rm", curRow, "选那场比赛…", rmRaceSelFn, rmRaceDisFn);
     }
+
+    /* 本场图状态：已配置（盘上）/ 待提交（草稿）/ 未配置 —— 三种语义三色，和全站状态色一致 */
+    var stTxt = cur ? (cur.kind === "saved" ? "已配置" : cur.kind === "draft-url" ? "链接图 · 待提交" : "新图 · 待提交") : "未配置";
+    var stCls = !cur ? "bg-muted text-muted-foreground"
+      : cur.kind === "saved" ? "bg-primary/12 text-primary" : "bg-chart3/14 text-chart3";
     var body = "";
     if (sel) {
       /* 2026-11-13 统一图片位：瓦片 + 「＋ 添加/替换图片」（本地文件 / 外链，交互全站同款）。
        * 单图位 · 上传 = 压到 ≤100KB 存 data/photos/<键>-序号.webp；外链本地化失败则原样存链接。 */
-      body = '<div class="mt-2.5">' +
+      body = '<div class="mt-3 border-t border-border pt-3">' +
+        '<div class="mb-2 flex flex-wrap items-baseline gap-x-2">' +
+          '<span class="text-[11px] font-bold uppercase tracking-[1px] text-secondary-foreground">本场图</span>' +
+          '<span class="rounded-[4px] px-1.5 py-px text-[10.5px] font-bold ' + stCls + '">' + esc(stTxt) + "</span>" +
+        "</div>" +
         imgFieldHTML("race:" + sel) +
-        '<div class="mt-1.5 ' + TIP + '">当前：<b class="font-semibold text-secondary-foreground">' +
-          esc(cur ? (cur.kind === "saved" ? "已配置" : cur.kind === "draft-url" ? "链接图 · 待提交" : "草稿新图 · 待提交") : "未配置") +
-          "</b> · 取图优先级：人工配图 &gt; race.photo（历史兼容）&gt; 马照片 · 移除已配置的图 = 提交时删键回退马照片</div>" +
+        '<div class="mt-1.5 ' + TIP + '">取图优先级：人工配图 &gt; race.photo（历史兼容）&gt; 马照片 · 移除已配置的图 = 提交时删键回退马照片</div>' +
       "</div>";
     }
     return '<div class="mt-2 rounded-lg border border-border bg-muted/30 p-3">' +
-      '<div class="flex flex-wrap items-center gap-2">' +
+      '<div class="flex flex-wrap items-baseline gap-x-2">' +
         '<b class="text-[13px] font-semibold">比赛配图</b>' +
-        '<span class="' + TIP + '">给自动生成的比赛节点配图 → ' + esc(RM_PATH) + '（人工表，抓取永不覆盖）</span>' +
-        '<button data-rmclose="1" class="' + BTN + ' ml-auto" type="button">收起</button>' +
+        '<span class="' + TIP + '">给自动生成的比赛节点配专属图 · 存 ' + esc(RM_PATH) + "（人工表，抓取永不覆盖）</span>" +
+        '<button data-rmclose="1" class="' + BTN + ' ml-auto self-center" type="button">收起</button>' +
       "</div>" +
-      '<div class="mt-2.5 flex flex-wrap items-center gap-2">' +
-        '<span data-rmselmount class="inline-block w-[380px] max-w-full align-top"></span>' +
-        pick2 +
-      "</div>" +
+      '<div class="mt-3 mb-1 text-[11px] font-medium text-muted-foreground">选马</div>' +
+      '<span data-rmselmount class="block"></span>' +
+      '<div class="mt-3 mb-1 text-[11px] font-medium text-muted-foreground">选比赛</div>' +
+      pickBlock +
+      '<div class="mt-1 ' + TIP + '">清单来自 races-bundle（构建期产物）· 无 race_id 的台账场按「马id@日付」定位，同样可配图</div>' +
       body +
       (state.tl.raceLog.length ? '<div class="mt-2 space-y-0.5">' + state.tl.raceLog.map(function (l) {
         return '<div class="text-[11.5px] ' + (l.k === "err" ? "text-destructive" : l.k === "busy" ? "text-muted-foreground" : "text-primary") + '">' + esc(l.t) + "</div>";
@@ -2513,57 +2518,225 @@ YJ.editor = (function () {
     var pv = els.tl.querySelector("[data-tlpreview]");
     if (pv) pv.innerHTML = tlCardHTML(editEV());
   }
+  /* ---- §202 选赛面板：日期只留 MM-DD、赛名剥掉与「格」重复的尾缀、右侧补着顺 ----
+   * 旧版 option 文本 = `2026-08-30 3歳以上1勝クラス（1勝クラス） · 中央`，三个毛病：
+   *   ① 年分对「选一场比赛」几乎无用（一匹马就那几年），10 位日期吃掉一半横向宽度；
+   *   ② レース名 自带「（1勝クラス）」，后面又拼一次 格 → 同一个词在一行里出现两遍；
+   *   ③ 最该看的着順完全没显示（用户 2026-12-04 反馈）。
+   * 面板行结构 = 日期（等宽灰）· 赛名（可截断）· 馬場 · 格徽章 · 着順徽章，与比赛记录表的读法一致。 */
+  var TL_UNFIN = { "中": "中止", "取": "取消", "除": "除外", "失": "失格" };
+  function tlRaceDate(d) { var s = String(d || ""); return s.length >= 10 ? s.slice(5, 10) : s; }
+  function tlRaceName(r) {
+    var nm = String((r && r.レース名) || ""), g = String((r && r.格) || "");
+    if (g) {
+      var suf = "（" + g + "）";
+      if (nm.slice(-suf.length) === suf) nm = nm.slice(0, -suf.length);
+    }
+    return nm.trim();
+  }
+  function tlGradeChip(g) {              /* 重赏格走全站 .yj-grade（单一出处 = config/grade-table.json）；轻格退灰字 */
+    var s = String(g || "");
+    if (!s) return "";
+    var m = window.YJ && window.YJ.raceRows && window.YJ.raceRows.GRADE[s];
+    return m ? '<span class="yj-grade yj-' + m[1] + '">' + esc(m[0]) + "</span>"
+             : '<span class="flex-none rounded-[4px] bg-muted px-1 py-px text-[10px] leading-[15px] text-muted-foreground">' + esc(s) + "</span>";
+  }
+  function racePickGradeChip(r) {
+    /* 轻格（1勝クラス / 未勝利 / 新馬）本来就写在赛名里，再挂一枚灰 chip 零信息、白吃宽度 —— 省掉；
+     * 重赏格（GI/GIII/JpnI…）即使是灰底以外的真徽章也一律保留（那是选场时最该看的层级）。 */
+    var g = String((r && r.格) || "");
+    if (!g) return "";
+    var m = window.YJ && window.YJ.raceRows && window.YJ.raceRows.GRADE[g];
+    if (!m && String((r && r.レース名) || "").indexOf(g) >= 0) return "";
+    return tlGradeChip(g);
+  }
+  function tlRankText(v) {               /* 着顺可读串：1 → 「1着」、中 → 「中止」（数据里存的是单字码） */
+    var s = String(v == null ? "" : v);
+    if (!s) return "";
+    return TL_UNFIN[s] || (/^\d+$/.test(s) ? s + "着" : s);
+  }
+  function tlRankChip(v) {               /* 着顺：1/2/3 用全站语义三色，其余数字灰，未完走（中/取/除/失）红 */
+    if (v == null || v === "") return "";
+    var s = String(v);
+    var cls = s === "1" ? "bg-primary/12 text-primary"
+      : s === "2" ? "bg-chart2/12 text-chart2"
+      : s === "3" ? "bg-chart3/14 text-chart3"
+      : /^\d+$/.test(s) ? "bg-muted text-muted-foreground"
+      : "bg-destructive/10 text-destructive";
+    return '<span class="flex-none rounded-[4px] px-1 py-px text-[10.5px] font-bold leading-[15px] tabular-nums ' + cls + '">' +
+      esc(tlRankText(s)) + "</span>";
+  }
+  /* ================= §203 · 通用「选赛面板」（引用节点 / 比赛配图 两处共用） =================
+   * 原生 <select> 装不下一行三种信息，且 option 文本把「（1勝クラス）」拼两遍（§202 已论证）。
+   * 这里抽成一份：触发条 + 内联展开列表 + 面板内搜索，两个调用方只给「key + 当前行 + 占位文案」。
+   * dataset 契约（两处完全一致，事件委托只写一遍）：
+   *   [data-rp="ref|rm"]（容器，点外部关闭靠它判定）· [data-rpopen] 触发 · [data-rpq] 搜索
+   *   [data-rplist] 列表容器（搜索时只重绘它）· [data-rppick="<行下标>"] 行按钮
+   * ★ 展开走普通流、不用 absolute 浮层 —— 表单纵向滚动，浮层会盖住下面的字段。 */
+  function racePickRowsFor(key) {
+    return (key === "ref" ? refRaceRows() : rmRaceRows()) || [];
+  }
+  function racePickState(key) {
+    return key === "ref"
+      ? { open: !!state.tl.raceOpen, q: String(state.tl.raceQ || "") }
+      : { open: !!state.tl.rmOpen, q: String(state.tl.rmQ || "") };
+  }
+  function racePickHit(rows, selFn, q) {
+    var hit = [], needle = String(q || "").trim().toLowerCase();
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (needle) {
+        /* 着顺同时放原始码（"1"）与可读串（"1着"）——用户按「1着」「除外」搜都能命中 */
+        var hay = [r.日付, r.レース名, r.場名, r.格, r.結果, tlRankText(r.結果), r.R, r.芝ダ, r.距離, r.馬場].join(" ").toLowerCase();
+        if (hay.indexOf(needle) < 0) continue;
+      }
+      hit.push(i);
+    }
+    return hit;
+  }
+  function racePickRowHTML(r, on, i, off) {
+    /* off = 无日付/无 race_id 的场次：渲染成不可点行（灰 + 右侧说明），不给 data-rppick */
+    var attr = off ? 'type="button" class="flex w-full cursor-not-allowed items-center gap-2 px-2.5 py-[7px] text-left opacity-55"' : 'type="button" data-rppick="' + i + '" class="flex w-full items-center gap-2 px-2.5 py-[7px] text-left transition-colors hover:bg-accent' + (on ? " bg-accent/70" : "") + '"';
+    return "<button " + attr + ">" +
+      '<span class="w-[42px] flex-none text-[11.5px] tabular-nums text-muted-foreground">' + esc(tlRaceDate(r.日付)) + "</span>" +
+      '<span class="min-w-0 flex-1 truncate text-[12.5px]">' + esc(tlRaceName(r)) + "</span>" +
+      (r.場名 ? '<span class="flex-none text-[11px] text-muted-foreground">' + esc(r.場名) + "</span>" : "") +
+      (r.芝ダ || r.距離 ? '<span class="flex-none text-[11px] tabular-nums text-muted-foreground">' + esc(String(r.芝ダ || "") + String(r.距離 || "")) + "</span>" : "") +
+      racePickGradeChip(r) + (off ? '<span class="flex-none rounded-[4px] bg-muted px-1 py-px text-[10px] leading-[15px] text-muted-foreground">无法定位</span>' : tlRankChip(r.結果)) +
+      "</button>";
+  }
+  function racePickListHTML(key, rows, selFn, disFn) {
+    var st = racePickState(key);
+    var hit = racePickHit(rows, selFn, st.q);
+    if (!hit.length) return '<div class="px-3 py-6 text-center text-[12px] text-muted-foreground">没有匹配的比赛</div>';
+    /* 落值用**原始下标**（rows[i]），不是过滤后的位置——否则搜索过再点会选错场 */
+    return hit.map(function (i) { return racePickRowHTML(rows[i], selFn(i), i, disFn ? disFn(i) : false); }).join("");
+  }
+  function racePickCurHTML(r, placeholder) {
+    if (!r) return '<span class="min-w-0 flex-1 text-[12.5px] text-muted-foreground">' + esc(placeholder) + "</span>";
+    return '<span class="w-[42px] flex-none text-[11.5px] tabular-nums text-muted-foreground">' + esc(tlRaceDate(r.日付)) + "</span>" +
+      '<span class="min-w-0 flex-1 truncate text-[12.5px] font-medium">' + esc(tlRaceName(r)) + "</span>" +
+      (r.場名 ? '<span class="flex-none text-[11px] text-muted-foreground">' + esc(r.場名) + "</span>" : "") +
+      racePickGradeChip(r) + tlRankChip(r.結果);
+  }
+  function racePickerHTML(key, curRow, placeholder, selFn, disFn) {
+    var st = racePickState(key), rows = racePickRowsFor(key);
+    return '<div class="relative" data-rp="' + key + '">' +
+      '<button type="button" data-rpopen="1" class="flex w-full items-center gap-2 rounded-lg border bg-card px-2.5 py-[7px] text-left transition-colors ' +
+        (st.open ? "border-primary/45" : "border-input hover:border-primary/35") + '">' +
+        racePickCurHTML(curRow, placeholder) +
+        '<svg class="ml-1 h-3.5 w-3.5 flex-none text-muted-foreground transition-transform' + (st.open ? " rotate-180" : "") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>' +
+      "</button>" +
+      (st.open
+        ? '<div class="mt-1 overflow-hidden rounded-lg border border-border bg-card shadow-sm">' +
+            '<div class="border-b border-border p-1.5">' +
+              '<input data-rpq="1" value="' + esc(st.q) + '" class="' + INPUT + ' h-8" autocomplete="off" placeholder="搜索赛事名 / 马场 / 着顺…">' +
+            "</div>" +
+            '<div data-rplist="1" class="max-h-[268px] overflow-y-auto">' + racePickListHTML(key, rows, selFn, disFn) + "</div>" +
+          "</div>"
+        : "") +
+      "</div>";
+  }
+  function tlRaceSelFn(i) { return String(i) === String(state.tl.refRace); }
+  function tlRacePickerHTML(rows) {
+    var cur = state.tl.refRace !== "" ? (rows || [])[Number(state.tl.refRace)] : null;
+    return racePickerHTML("ref", cur, "选一场比赛（自动填日期 / 标题 / 链接）…", tlRaceSelFn);
+  }
+  function rmRaceSelFn(i) {
+    var rows = rmRaceRows() || [], hid = state.tl.raceHorse;
+    return rmKeyOf(rows[i], hid) === state.tl.raceSel;
+  }
+  function rmRaceDisFn(i) {              /* 连日付都没有的场次在 races_manual 里无处落键（rmKeyOf 返回 ""） */
+    var rows = rmRaceRows() || [];
+    return !rmKeyOf(rows[i], state.tl.raceHorse);
+  }
+  function racePickListFor(key) {
+    return racePickListHTML(key, racePickRowsFor(key),
+      key === "ref" ? tlRaceSelFn : rmRaceSelFn,
+      key === "rm" ? rmRaceDisFn : null);
+  }
+  function rmRaceCurRow(rows) {
+    var sel = state.tl.raceSel; if (!sel) return null;
+    for (var i = 0; i < (rows || []).length; i++) if (rmRaceSelFn(i)) return rows[i];
+    return null;
+  }
+  /* ================= §202 · 航迹线节点表单 =================
+   * 分 4 组（引用来源 / 节点内容 / 比赛样式 / 图与标签），每组一条上分隔线 + 小标题：
+   * 旧版把 11 个字段平铺在一张卡里，日期和场次之间没有任何提示，读到「成績」才知道进了比赛区。
+   * 节奏统一「标签在上、输入在下」两列栅格：旧版 date/title 用上标签、选马/成績 用左标签 96px，
+   * 同一张表单两套对齐线，眼睛找不到列。选马 / 选比赛通栏（要宽度读全名）。
+   * ★ 数据键名（data-tf / data-refselmount / data-img* / data-tl*）原样保留，事件委托不需要跟着改；
+   *   选赛面板已抽成通用件（data-rp*，见上方 §203），引用节点与比赛配图两处共用。 */
   function tlFormHTML() {
     var ed = state.tl.edit;
     if (!ed) return "";
     var ev = ed.ev;
     var dis = state.tl.busy ? " disabled" : "";
-    function row(lab, key, ph, type) {
-      return '<label class="block min-w-0"><span class="block text-[11px] font-medium text-muted-foreground">' + lab + '</span>' +
-        '<input data-tf="' + key + '" type="' + (type || "text") + '" value="' + esc(ev[key] || "") +
-        '" class="' + INPUT + ' mt-1" autocomplete="off" placeholder="' + esc(ph || "") + '"' + dis + "></label>";
-    }
     var isNew = ed.idx < 0, isRace = isNew && ed.kind === "race";
     var rows = isRace ? refRaceRows() : null;
     var picking = isRace && !rows;
-    function refRow(lab, inner) {
-      return '<div class="grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-1 py-1.5 max-md:grid-cols-[84px_minmax(0,1fr)]">' +
-        '<div class="pt-[7px] text-[12.5px] font-medium text-secondary-foreground">' + lab + "</div>" +
-        '<div class="min-w-0">' + inner + "</div></div>";
+
+    function field(lab, key, ph, type, req) {
+      return '<label class="block min-w-0">' +
+        '<span class="flex items-baseline gap-[3px] text-[11px] font-medium text-muted-foreground">' + esc(lab) +
+          (req ? '<i class="not-italic font-bold text-destructive">*</i>' : "") + "</span>" +
+        '<input data-tf="' + key + '" type="' + (type || "text") + '" value="' + esc(ev[key] || "") +
+        '" class="' + INPUT + ' mt-1" autocomplete="off" placeholder="' + esc(ph || "") + '"' + dis + "></label>";
     }
-    var refBlock = "";
-    if (isRace) {
-      /* STEP1 选马 = 基本信息报头同款 selector 搜索组件（§82.10）：renderTL 后挂载，挂载点每次重建 → 实例无残留 */
-      var horseSel = '<span data-refselmount class="inline-block w-[380px] max-w-full align-top"></span>' +
-        '<div class="mt-1 ' + TIP + '">比赛清单来自 races-bundle（构建期产物，与比赛页同一解码器）。</div>';
-      var raceSel;
-      if (!state.tl.refHorse) raceSel = '<select class="' + SEL_CMP + ' w-[380px] max-w-full" disabled><option>先选马</option></select>';
-      else if (picking) raceSel = '<select class="' + SEL_CMP + ' w-[380px] max-w-full" disabled><option>比赛清单加载中…</option></select>';
-      else {
-        var rs = rows || [];
-        raceSel = '<select data-refrace class="' + SEL_CMP + ' w-[380px] max-w-full">' +
-          '<option value="">选一场比赛（自动填日期 / 标题 / 链接）…</option>' +
-          rs.map(function (r, i) {
-            var one = String(r.日付 || "") + " " + String(r.レース名 || "") +
-              (r.格 ? "（" + String(r.格) + "）" : "") + (r.venue_type ? " · " + String(r.venue_type) : "");
-            return '<option value="' + i + '"' + (state.tl.refRace === String(i) ? " selected" : "") + ">" + esc(one) + "</option>";
-          }).join("") + "</select>" +
-          '<div class="mt-1 ' + TIP + '">选后可改；无 race_id 的台账场不出链接（可手填 link）。</div>';
-      }
-      refBlock = refRow("选马", horseSel) +
-        refRow("选比赛", raceSel);
+    function group(title, hint, inner) {
+      return '<div class="mt-4 border-t border-border pt-3.5">' +
+        '<div class="mb-2 flex flex-wrap items-baseline gap-x-2">' +
+          '<span class="text-[11px] font-bold uppercase tracking-[1px] text-secondary-foreground">' + title + "</span>" +
+          (hint ? '<span class="' + TIP + '">' + hint + "</span>" : "") +
+        "</div>" + inner + "</div>";
     }
+
+    /* STEP1 选马 = 基本信息页（profile 左栏）同款 selector 组件（§82.10）：renderTL 后挂载 */
+    var horseBlock = '<span data-refselmount class="block"></span>';
+    var raceBlock;
+    if (!state.tl.refHorse) {
+      raceBlock = '<div class="rounded-lg border border-dashed border-border bg-muted/40 px-3 py-2.5 text-[12px] text-muted-foreground">先在上面选马，这里会列出它跑过的所有比赛</div>';
+    } else if (picking) {
+      raceBlock = '<div class="rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-[12px] text-muted-foreground">比赛清单加载中…</div>';
+    } else {
+      raceBlock = tlRacePickerHTML(rows || []);
+    }
+    var refBlock = isRace
+      ? group("引用来源", "",
+          '<div class="mb-1 text-[11px] font-medium text-muted-foreground">选马</div>' + horseBlock +
+          '<div class="mb-1 mt-3 text-[11px] font-medium text-muted-foreground">选比赛</div>' + raceBlock +
+          '<div class="mt-1 ' + TIP + '">清单来自 races-bundle（构建期产物，与比赛页同一解码器）。</div>')
+      : "";
+
     /* §92 比赛样式字段：显示条件 = 引用比赛（isRace）或编辑已含此类字段的节点（素格式老节点不受打扰） */
     var showRace = isRace || RACE_KEYS.some(function (k) { return String((ev && ev[k]) || "").trim(); });
-    function cell(k, lab, ph) {
-      return '<label class="block min-w-0"><span class="block text-[10.5px] font-medium text-muted-foreground">' + lab + '</span>' +
-        '<input data-tf="' + k + '" type="text" value="' + esc(ev[k] || "") + '" class="' + INPUT + ' mt-1" autocomplete="off" placeholder="' + esc(ph || "") + '"' + dis + "></label>";
-    }
-    /* 2026-11-13 统一图片位：瓦片 + 「＋ 添加/替换图片」（本地文件 / 外链，交互与马匹照片、比赛配图同款）。
-     * 单图位 · 引用比赛自动带马首图（与自动节点同规则）· 清空（✕）= 落表无图。 */
-    var photoBlock = imgFieldHTML("tl");
-    /* §150 标签胶囊流：胶囊一览（点胶囊展开该枚编辑，一次一个）+「＋加标签」；
-     * 展开的编辑行沿用原三输入（label / cat / tip），改动即写 ev.tags（input 委托链路不变）。 */
+    var raceGroup = showRace
+      ? group("比赛样式", "全部可选 · 留空即按素格式渲染",
+          '<div class="grid grid-cols-4 gap-x-3 gap-y-2 max-md:grid-cols-2">' +
+            field("着順", "rank", "1 / 2 / 中") + field("タイム", "time", "2:23.0") +
+            field("上り", "agari", "33.4") + field("人気", "pop", "4番") +
+          "</div>" +
+          '<div class="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 max-md:grid-cols-1">' +
+            field("騎手", "jockey", "武豊 · 57kg") + field("調教師", "trainer", "—") +
+          "</div>" +
+          '<div class="mt-2 grid grid-cols-[80px_minmax(0,1fr)] gap-x-3">' +
+            field("格", "grade", "GI") + field("場次", "meta", "東京11R · 芝2400m · 良") +
+          "</div>" +
+          '<div class="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 max-md:grid-cols-1">' +
+            field("馬名", "hero", "马名（日 / 英原名）") + field("副名", "hero_cn", "中文译名") +
+          "</div>")
+      : "";
+
+    var nodeGroup = group("节点内容", "date / title 必填",
+        '<div class="grid grid-cols-2 gap-x-3 gap-y-2 max-md:grid-cols-1">' +
+          field("日期 date", "date", "YYYY-MM-DD", "date", true) +
+          field("标题 title", "title", "节点标题", "text", true) +
+          field("副题 cn", "cn", "可选中文副题") +
+          field("说明 note", "note", "可选一行补充") +
+        "</div>" +
+        '<div class="mt-2">' + field("链接 link", "link", "可选：http(s) 或站内相对路径") + "</div>");
+
+    /* 2026-11-13 统一图片位：瓦片 + 「＋ 添加/替换图片」（交互与马匹照片、比赛配图同款） */
     var tagEdit = (typeof state.tl.tagEdit === "number" && state.tl.tagEdit >= 0 && state.tl.tagEdit < ev.tags.length)
       ? state.tl.tagEdit : -1;
     var tagPills = ev.tags.length ? ev.tags.map(function (t, i) {
@@ -2574,53 +2747,36 @@ YJ.editor = (function () {
     }).join("") : '<span class="' + TIP + '">暂无标签</span>';
     var tagEditor = "";
     if (tagEdit >= 0) {
-      var t = ev.tags[tagEdit];
+      var tg = ev.tags[tagEdit];
       tagEditor = '<div class="mt-1.5 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/30 p-2">' +
-        '<input data-tl-label="' + tagEdit + '" value="' + esc(t.label) + '" class="' + INPUT + ' h-8 min-w-[140px] max-w-[200px] flex-1" placeholder="徽章文字 label"' + dis + ">" +
-        '<select data-tl-cat="' + tagEdit + '" class="yj-ed-sel h-8 w-[170px] max-w-full flex-none"' + dis + ">" + catOptions(t.cat) + "</select>" +
-        '<input data-tl-tip="' + tagEdit + '" value="' + esc(t.tip || "") + '" class="' + INPUT + ' h-8 min-w-[110px] max-w-[170px] flex-1" placeholder="悬停 tip（可空）"' + dis + ">" +
-        tagChip(t, "e" + tagEdit) +
+        '<input data-tl-label="' + tagEdit + '" value="' + esc(tg.label) + '" class="' + INPUT + ' h-8 min-w-[140px] max-w-[200px] flex-1" placeholder="徽章文字 label"' + dis + ">" +
+        '<select data-tl-cat="' + tagEdit + '" class="yj-ed-sel h-8 w-[170px] max-w-full flex-none"' + dis + ">" + catOptions(tg.cat) + "</select>" +
+        '<input data-tl-tip="' + tagEdit + '" value="' + esc(tg.tip || "") + '" class="' + INPUT + ' h-8 min-w-[110px] max-w-[170px] flex-1" placeholder="悬停 tip（可空）"' + dis + ">" +
+        tagChip(tg, "e" + tagEdit) +
         "</div>";
     }
+    var mediaGroup = group("图片与标签", "",
+        '<div class="mb-1 text-[11px] font-medium text-muted-foreground">图片</div>' +
+        imgFieldHTML("tl") +
+        '<div class="mb-1 mt-3 text-[11px] font-medium text-muted-foreground">标签 tags</div>' +
+        '<div class="flex flex-wrap items-center gap-1.5">' + tagPills +
+          '<button data-tl-atag="1" class="' + BTN_DIS + '" type="button"' + dis + ">＋ 加标签</button></div>" +
+        tagEditor +
+        '<div class="mt-1 ' + TIP + '">点胶囊就地编辑（文字 / 类别六色 / tip）· 类别六色取自时间线页现有 tag 配色（D9）。</div>');
+
     /* v3：编辑中的节点表单 = 青绿描边卡（本页唯一「进行中」区域，与列表的工具条在视觉上分离） */
     return '<div class="mt-3 rounded-xl border border-primary/35 bg-accent/25 px-4 py-3">' +
-      '<div class="flex flex-wrap items-baseline gap-2 text-[13px] font-bold">' + (isNew
-        ? (isRace ? "引用比赛" : "自填荣誉")
-        : "编辑节点") +
-        '<span class="' + TIP + ' font-normal">date / title 必填 · 其余可选（cn / note / link / photo / tags）</span></div>' +
-      refBlock +
-      '<div class="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1.5 max-md:grid-cols-1">' +
-        row("日期 date *", "date", "YYYY-MM-DD", "date") +
-        row("标题 title *", "title", "节点标题（必填）") +
-        row("副题 cn", "cn", "可选中文副题") +
-        row("说明 note", "note", "可选一行补充") +
-      "</div>" +
-      row("链接 link", "link", "可选：http(s) 或站内相对路径") +
-      /* §92 比赛样式字段（全部可选）：引用比赛自动预填；仅引用比赛或编辑已含此类字段的节点时出现 */
-      (showRace ? refRow("成績", '<div class="grid grid-cols-[76px_minmax(0,1fr)_76px_76px] gap-x-3 max-md:grid-cols-2">' +
-            cell("rank", "着順", "1 / 2 / 中") + cell("time", "タイム", "2:23.0") + cell("agari", "上り", "33.4") + cell("pop", "人気", "4番") + "</div>") +
-          refRow("陣営", '<div class="grid grid-cols-2 gap-x-3">' + cell("jockey", "騎手", "武豊 · 57kg") + cell("trainer", "調教師", "—") + "</div>") +
-          refRow("赛事", '<div class="grid grid-cols-[76px_minmax(0,1fr)] gap-x-3">' + cell("grade", "格", "GI") + cell("meta", "场次", "東京11R · 芝2400m · 良") + "</div>") +
-          refRow("馬名", '<div class="grid grid-cols-2 gap-x-3">' + cell("hero", "馬名", "马名（日/英原名）") + cell("hero_cn", "副名", "中文译名") + "</div>") +
-          '<div class="mt-1 ' + TIP + '">以上按比赛样式渲染（与自动比赛卡同款，可留空走素格式）。</div>'
-        : "") +
-      '<div class="mt-1.5 grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-1.5 max-md:grid-cols-[84px_minmax(0,1fr)]">' +
-        '<div class="pt-[2px] text-[12.5px] font-medium text-secondary-foreground">图片</div>' +
-        '<div class="min-w-0">' + photoBlock + "</div>" +
-        '<div class="pt-[2px] text-[12.5px] font-medium text-secondary-foreground">标签 tags</div>' +
-        '<div class="min-w-0">' +
-          '<div class="flex flex-wrap items-center gap-1.5">' + tagPills +
-            '<button data-tl-atag="1" class="' + BTN_DIS + '" type="button"' + dis + ">＋ 加标签</button></div>" +
-          tagEditor +
-          '<div class="mt-1 text-[11px] leading-[1.7] text-muted-foreground">点胶囊就地编辑（文字 / 类别六色 / tip）· 类别六色取自时间线页现有 tag 配色（D9）。</div>' +
-        "</div></div>" +
+      '<div class="flex flex-wrap items-baseline gap-2 text-[13px] font-bold">' +
+        (isNew ? (isRace ? "引用比赛" : "自填荣誉") : "编辑节点") +
+        '<span class="' + TIP + ' font-normal">' + (isRace ? "从比赛记录里挑一场，落表仍是普通人工节点" : "其余字段可选（cn / note / link / photo / tags）") + "</span></div>" +
+      refBlock + nodeGroup + raceGroup + mediaGroup +
       /* §91 实时预览：表单下方全宽（卡片按真实页 min(480px,100%) 渲染，桌面比例不失真） */
-      '<div class="mt-3 rounded-lg border border-border/60 bg-card/60 p-3">' +
+      '<div class="mt-4 rounded-lg border border-border/60 bg-card/60 p-3">' +
         '<div class="yj-ed-lbl">实时预览 · 航迹线页同款</div>' +
         '<div data-tlpreview class="yj-pv mt-2">' + tlCardHTML(ev) + "</div>" +
         '<div class="mt-1.5 text-[10.5px] leading-[1.6] text-muted-foreground">按「加入节点表」的落表形状渲染 · 图位 297:210 · 无图 = 纯文本卡 · 圆点恒人工节点灰（与航迹线页一致）</div>' +
       "</div>" +
-      '<div class="mt-2 flex flex-wrap items-center gap-2">' +
+      '<div class="mt-3 flex flex-wrap items-center gap-2">' +
         '<button data-tlapply="1" class="' + BTN_PRIMARY + '" type="button"' + dis + ">" +
           (ed.idx < 0 ? "加入节点表" : "更新该节点") + "</button>" +
         '<button data-tlcancel="1" class="' + BTN + '" type="button">取消</button>' +
@@ -2628,6 +2784,7 @@ YJ.editor = (function () {
       (state.tl.log && state.tl.log.length ? '<div class="mt-1 text-[11.5px] text-primary">' + esc(state.tl.log.join("；")) + "</div>" : "") +
       "</div>";
   }
+
   function tlReportHTML() {
     return state.tl.dirty
       ? '<div class="mt-2 rounded-md bg-chart3/10 px-2.5 py-1.5 text-[11.5px] text-chart3">时间线改动在草稿箱 · 「提交到 GitHub」后 CI 自动 merge + 重算 build_timeline，约 2 分钟线上生效。</div>'
@@ -2698,6 +2855,7 @@ YJ.editor = (function () {
     if (state.tl.edit && state.tl.edit.idx < 0 && state.tl.edit.kind === "race") {
       mount("[data-refselmount]", state.tl.refHorse, function (h) {
         state.tl.refHorse = String(h.id); state.tl.refRace = "";
+        state.tl.raceOpen = false; state.tl.raceQ = "";   /* §202：换马即收起选赛面板（清单整批换掉） */
         loadRaceBundle(String(h.id));
         renderTL();
       });
@@ -2705,6 +2863,7 @@ YJ.editor = (function () {
     if (state.tl.racePanel) {
       mount("[data-rmselmount]", state.tl.raceHorse, function (h) {
         state.tl.raceHorse = String(h.id); state.tl.raceSel = "";
+        state.tl.rmOpen = false; state.tl.rmQ = "";      /* 换马 = 清单整批换掉，展开态与搜索词都作废 */
         loadRaceBundle(String(h.id));
         renderTL();
       });
@@ -3287,9 +3446,26 @@ YJ.editor = (function () {
     });
 
     /* ---------------- M2c 时间线区（仅 timeline 页 / 或 horse 页保留段时有 #tl） ---------------- */
+    /* §202 选赛面板「点外部关闭」：只在面板展开时起作用。面板与触发条都带 data-racepick，
+     * 点它们不算外部（面板内部的选择/开合由上面的 click 委托自己收尾）。
+     * 监听只装一次，renderTL 重建 DOM 不影响（判断走 window 级状态）。 */
+    document.addEventListener("click", function (ev) {
+      if (!state.tl.raceOpen && !state.tl.rmOpen) return;
+      if (ev.target && ev.target.closest && ev.target.closest("[data-rp]")) return;
+      state.tl.raceOpen = false; state.tl.rmOpen = false;
+      renderTL();
+    });
     if (els.tl) els.tl.addEventListener("input", function (ev) {
       var d = ev.target.dataset;
       if (d.tf !== undefined) { editEV()[d.tf] = ev.target.value; pvSync(); return; }   /* §91：预览逐键刷新（不重绘表单、不丢焦点） */
+      /* §202/§203 选赛面板搜索：只重绘列表，不 renderTL —— 否则输入框重建、焦点与光标每键丢失 */
+      if (d.rpq !== undefined) {
+        var rpBox = ev.target.closest("[data-rp]"), rpKey = rpBox ? rpBox.dataset.rp : "ref";
+        if (rpKey === "rm") state.tl.rmQ = ev.target.value; else state.tl.raceQ = ev.target.value;
+        var rl = rpBox ? rpBox.querySelector("[data-rplist]") : null;
+        if (rl) rl.innerHTML = racePickListFor(rpKey);
+        return;
+      }
       if (d.tlLabel !== undefined) {
         var i = Number(d.tlLabel);
         editEV().tags[i].label = ev.target.value;
@@ -3302,12 +3478,8 @@ YJ.editor = (function () {
     });
     if (els.tl) els.tl.addEventListener("change", function (ev) {
       var t = ev.target, d = t.dataset;
-      if (d.refrace !== undefined) {                        /* STEP2 选赛 → 自动填 date/title/link */
-        if (t.value !== "") applyRefRace(t.value);
-        return;
-      }
+      /* §202/§203：选赛已全面换成自绘面板（data-rp*），此处不再处理 data-refrace / data-rmrace */
       if (d.tlCat !== undefined) { editEV().tags[Number(d.tlCat)].cat = t.value; renderTL(); return; }
-      if (d.rmrace !== undefined) { state.tl.raceSel = t.value; renderTL(); }   /* STEP2 只影响选择态 */
       /* 配图（rmfile / tlPhotoFile / rmurl）已并入统一图片位 bindImgField 的 data-img* 委托 */
     });
     if (els.tl) els.tl.addEventListener("click", function (ev) {
@@ -3321,6 +3493,28 @@ YJ.editor = (function () {
       var b = ev.target.closest ? ev.target.closest("button") : null;
       if (!b) return;
       var d = b.dataset;
+      /* §202/§203 选赛面板：开/合 + 点选一场（选中即收起并清搜索词，下次打开是全量清单） */
+      if (d.rpopen !== undefined) {
+        var opBox = b.closest("[data-rp]"), opKey = opBox ? opBox.dataset.rp : "ref";
+        if (opKey === "rm") { state.tl.rmOpen = !state.tl.rmOpen; state.tl.rmQ = ""; }
+        else { state.tl.raceOpen = !state.tl.raceOpen; state.tl.raceQ = ""; }
+        renderTL();
+        var ro = els.tl.querySelector('[data-rp="' + opKey + '"] [data-rpq]');
+        if (ro) ro.focus();
+        return;
+      }
+      if (d.rppick !== undefined) {
+        var pkBox = b.closest("[data-rp]"), pkKey = pkBox ? pkBox.dataset.rp : "ref";
+        state.tl.raceOpen = false; state.tl.raceQ = ""; state.tl.rmOpen = false; state.tl.rmQ = "";
+        if (pkKey === "rm") {
+          var rmRows = rmRaceRows() || [], rmRow = rmRows[Number(d.rppick)];
+          state.tl.raceSel = rmRow ? rmKeyOf(rmRow, state.tl.raceHorse) : "";
+          renderTL();
+        } else {
+          applyRefRace(d.rppick);
+        }
+        return;
+      }
       if (d.tlnew !== undefined) openTLEdit(-1, d.tlnew || "free");   /* race=引用比赛 / free=自填荣誉 */
       else if (d.tlmove !== undefined) tlMove(Number(d.tlidx), Number(d.tlmove));
       else if (d.rmtoggle !== undefined) { state.tl.racePanel = !state.tl.racePanel; renderTL(); }
