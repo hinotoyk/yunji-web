@@ -59,9 +59,18 @@ function tagHTML(t){
 /* 迷你数据条单元：label 上 / 值 下（hi=青绿加粗，胜果核心数据）
  * §182：label 传比赛字段日文原键（タイム/上り/人気），统一经 i18n.js 字典转中文，
  *       不在页面写死译文；编辑台预览同款三格在 editor.js 里走同一字典。 */
+/* 读数值拆「数 + 单位」：56kg → 56 + kg；472kg(-8) → 472 + kg + (-8)；6番 → 6 + 番（§200）。
+ * 单位与增减括号降一档（11px/500 灰）退成注脚，数字成为视觉主体；
+ * 只认这三种已知形态，成绩（2:00.1）、纯小数（35.0）与空值「—」原样输出，不猜。 */
+function unitHTML(v){
+  var m = /^([\d.]+)(kg|番)(\([-+0-9]+\))?$/.exec(v || "");
+  if (!m) return esc(v);
+  return esc(m[1]) + '<span class="u">' + esc(m[2]) + '</span>' +
+         (m[3] ? '<span class="u">' + esc(m[3]) + '</span>' : '');
+}
 function kpi(label, value, hi){
   return '<div class="tl-kpi"><div class="k">'+esc(YJ.i18n.t(label))+'</div>'+
-         '<div class="v'+(hi?' hi':'')+'">'+esc(value)+'</div></div>';
+         '<div class="v'+(hi?' hi':'')+'">'+unitHTML(value)+'</div></div>';
 }
 /* 騎手/調教師行：后端 team 为「 ｜ 」拼接的单串（缺失整段不出现），前端按分隔符拆成一行一人 */
 function teamHTML(team){
@@ -125,7 +134,7 @@ function eventHTML(ev, side){   /* side: "right"=卡片在轴右侧（日期在�
             '</div>'+
             (ev.note ? '<div class="text-[12px] text-muted-foreground">'+esc(ev.note)+'</div>' : '');
     }
-    card += (ev.tags && ev.tags.length ? '<div class="flex flex-wrap gap-1.5">'+ev.tags.map(tagHTML).join("")+'</div>' : '');
+    card += (ev.tags && ev.tags.length ? '<div class="tl-tags">'+ev.tags.map(tagHTML).join("")+'</div>' : '');
   } else {
   /* 名次行（§175）：徽章 + 主名 + 〈中文名〉同基线一行，中文名放不下时整体换到第二行、左缘与主名对齐 */
   var hero = '<span class="tl-horse-txt">'+
@@ -140,7 +149,7 @@ function eventHTML(ev, side){   /* side: "right"=卡片在轴右侧（日期在�
             '</div>'+
             '<div class="tl-horse">'+hero+'</div>'+
             (a.備考 ? '<div class="text-[12px] text-muted-foreground">'+esc(a.備考)+'</div>' : '')+
-            '<div class="flex flex-wrap gap-1.5">'+ev.tags.map(tagHTML).join("")+'</div>';
+            '<div class="tl-tags">'+ev.tags.map(tagHTML).join("")+'</div>';
   } else {
     var r = ev.race || {};
     card +=
@@ -153,10 +162,14 @@ function eventHTML(ev, side){   /* side: "right"=卡片在轴右侧（日期在�
         '<span class="yj-no yj-no1">1</span>'+ hero +
       '</div>'+
       '<div class="tl-kpis">'+
-        kpi("タイム", r.time||"—", true) + kpi("上り", r.agari||"—") + kpi("人気", r.pop||"—")+
+        kpi("タイム", r.time||"—", true) + kpi("馬番", r.num||"—") + kpi("斤量", r.kg||"—")+
+      '</div>'+
+      /* 第二排读数（§199）：后3F / 人气 / 马体重 —— 三格等分，与第一排同构；字段由后端格式化好（num/kg/bw） */
+      '<div class="tl-kpis">'+
+        kpi("上り", r.agari||"—") + kpi("人気", r.pop||"—") + kpi("馬体重", r.bw||"—")+
       '</div>'+
       (r.team ? teamHTML(r.team) : '')+
-      '<div class="flex flex-wrap gap-1.5">'+ev.tags.map(tagHTML).join("")+'</div>';
+      '<div class="tl-tags">'+ev.tags.map(tagHTML).join("")+'</div>';
   }
   }
   card += '</div></div>';

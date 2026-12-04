@@ -97,6 +97,14 @@ def first_photo(p):
     return s
 
 
+def weight_text(w, d):
+    """馬体重展示串（2026-12 §199）：470kg(+2) —— 含单位 kg（卡片是独立读数，不像表格有表头）；
+    无增减只出体重；两者皆空返回空串（调用点回退 —）。增减 "0" 也会显示成 (0)，与 race-rows.js::weight 同口径。"""
+    ws = "" if w in (None, "") else str(w) + "kg"
+    ds = "" if d in (None, "") else "(" + str(d) + ")"
+    return ws + ds
+
+
 def posttime_key(r):
     """発走升序分量：缺失（空/None，海外场）视为最大（升序排最后 → 倒序后同日显示在最上）；
     "HH:MM" 为零填充字符串可直接比较。同 races.html 模块 33 口径。"""
@@ -248,9 +256,8 @@ def to_render_event(e, race_manual=None):
     place = str(r.get("場名") or "") + (str(r["R"]) + "R" if r.get("R") not in (None, "") else "")
     surf = str(r.get("芝ダ") or "") + (str(r["距離"]) + "m" if r.get("距離") not in (None, "") else "")
     meta = " · ".join(x for x in (place, surf, r.get("馬場")) if x not in (None, ""))
-    jockey = " · ".join(x for x in (r.get("騎手") or "",
-                                    str(r["斤量"]) + "kg" if r.get("斤量") not in (None, "") else "")
-                        if x not in (None, ""))
+    # 騎手行只留人名：斤量自 2026-12（§199）起独立成卡片 KPI 格（负磅），不再跟在騎手后面重复一遍
+    jockey = str(r.get("騎手") or "")
     team = " ｜ ".join(x for x in (("騎手 " + jockey) if jockey else "",
                                    ("調教師 " + str(r["調教師"])) if r.get("調教師") else "") if x)
     race = {
@@ -262,6 +269,10 @@ def to_render_event(e, race_manual=None):
         "time": r.get("タイム") or "—",
         "agari": r.get("上り") or "—",
         "pop": (str(r["人気"]) + "番") if r.get("人気") not in (None, "") else "—",
+        # 2026-12 §199：卡片第二排读数（马号 / 负磅 / 马体重）。后端格式化成展示串，前端零计算。
+        "num": (str(r["馬番"]) + "番") if r.get("馬番") not in (None, "") else "—",
+        "kg": (str(r["斤量"]) + "kg") if r.get("斤量") not in (None, "") else "—",
+        "bw": weight_text(r.get("馬体重"), r.get("増減")) or "—",
         "team": team,
     }
     # 取图优先级（§82.9 用户定稿）：比赛人工配图（data/races_manual.json，race_id → photo，抓取永不写）

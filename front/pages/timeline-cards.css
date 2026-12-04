@@ -45,7 +45,7 @@
 .tl-horse { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .tl-horse-txt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-width: 0; }
 .tl-hname { flex: 0 1 auto; min-width: 0; font-size: 16px; font-weight: 600; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tl-hcn { flex: none; font-size: 12.5px; color: #8a9096; }
+.tl-hcn { flex: none; font-size: 12.5px; color: #6b7278; }   /* #8a9096 只有 3.2:1，12.5px 不达 AA → §200 收深到 4.9:1 */
 
 /* 比赛名行（等级徽章 + 赛事名）：**恒单行**，PC / mb 同一套 —— 名字超宽由 fitRaceNames() 缩字号，
    缩到下限仍放不下才用省略号兜底（此刻给 title，悬停可看全）。徽章 flex:none 不参与压缩。 */
@@ -58,13 +58,13 @@
 
 /* ---------- 日期排版（对侧留白 / 对齐方式由各页布局决定） ----------
    §147：年份 <b> 加粗加深为时间锚点，月日维持浅灰 */
-.tl-date { font-size: 13px; font-weight: 600; color: #8a9096; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tl-date { font-size: 13px; font-weight: 600; color: #6b7278; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tl-date b { font-weight: 700; color: #555b61; }
 
 /* ---------- 事件标签（一场比赛可叠加多枚，类别色区分） ---------- */
 .tl-tag { display: inline-flex; align-items: center; gap: 4px; border-radius: 100px; padding: 2px 9px; font-size: 11px; font-weight: 700; line-height: 1.5; white-space: nowrap; position: relative; }
 /* 首胜标签（后端 crown:true）右上角：斜置小皇冠（金 #dca026 同站内金） */
-.tl-tag .crown { position: absolute; top: -8px; right: -7px; width: 12px; height: 12px; transform: rotate(18deg); pointer-events: none; fill: #dca026; }
+.tl-tag .crown { position: absolute; top: -7px; right: -6px; width: 12px; height: 12px; transform: rotate(18deg); pointer-events: none; fill: #dca026; }
 .tl-tag.first { background-color: rgba(10, 167, 160, .12); color: #0b6b64; }
 .tl-tag.graded { background-color: rgba(10, 59, 126, .09); color: #0a3b7e; }
 .tl-tag.gen { background-color: rgba(232, 116, 42, .13); color: #b4530c; }
@@ -74,14 +74,22 @@
 
 /* ---------- 迷你数据条：label 上 / 值 下，细竖线分隔 ----------
    §175：改 3 等分栅格（原 flex-wrap）——正文列 170~190px 时 flex 会把「人气」挤到第二行，
-   三项本是同一条数据行，必须恒一行；等分后两端形态一致（PC / mb 都是 时间・后3F・人气 三格） */
+   三项本是同一条数据行，必须恒一行；等分后两端形态一致（PC / mb 都是 时间・后3F・人气 三格）
+   §200（2026-12-04 用户选「精致化三件套」）：值 14px/600 为主体、单位后缀 11px/500 灰退成注脚；
+   label 与副文本统一 #6b7278（原 #9aa0a6 只有 2.6:1，10.5px 小字不达 AA）。 */
 .tl-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tl-kpi { padding: 0 16px; border-left: 1px solid #ececec; min-width: 0; }
 .tl-kpi:first-child { padding-left: 2px; border-left: 0; }
-.tl-kpi .k { font-size: 10.5px; font-weight: 600; letter-spacing: .5px; color: #9aa0a6; }
-.tl-kpi .v { margin-top: 1px; font-size: 13.5px; font-variant-numeric: tabular-nums; color: #171717; white-space: nowrap; }
-.tl-kpi .v.hi { color: #0aa7a0; font-weight: 700; }
+.tl-kpi .k { font-size: 10.5px; font-weight: 600; letter-spacing: .5px; color: #6b7278; }
+.tl-kpi .v { margin-top: 1px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: #171717; white-space: nowrap; }
+/* 单位 / 增减括号：降一档字号与字重，不抢数值注意力（56kg / 472kg(-8) / 6番） */
+.tl-kpi .v .u { margin-left: 1px; font-size: 11px; font-weight: 500; color: #6b7278; }
+.tl-kpi .v .u + .u { margin-left: 2px; }   /* 增减括号（-8 / +4 / 0）与 kg 之间留一口气，别粘成 kg(-8) 一团 */
+.tl-kpi .v.hi { color: #0b6b64; font-weight: 700; }   /* 原 #0aa7a0 = 3.0:1，13.5px 不达 AA → 6.4:1（站内标签同色） */
 @media (max-width: 768px) { .tl-kpi { padding: 0 10px; } }
+
+/* ---------- 标签行（§200）：统一容器，给皇冠留出越界空间 ---------- */
+.tl-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
 
 /* ---------- 卡片内徽章变体（有意覆盖 theme.css 同名类，见文件头说明） ---------- */
 .tl .yj-grade, .yj-pv .yj-grade { margin-left: 0; }   /* 卡片内徽章是行首元素，不左缩进 */
