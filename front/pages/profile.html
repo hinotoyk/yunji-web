@@ -45,7 +45,7 @@
 <body class="bg-background text-foreground antialiased">
 <div class="flex h-screen flex-col max-md:h-auto">
 
-  <!-- 页头 -->
+  <!-- 页头（不含编辑入口：「编辑 ↗」随马挂到名字区的档案直达行，见 render() 的 extItems） -->
   <header class="page-title w-full flex-none px-6 pt-[18px] pb-4 max-md:px-3.5 max-md:pt-4 max-md:pb-3">基本信息 · PROFILE</header>
 
   <!-- 两栏：左=常驻过滤搜索 / 右=详情（目录 = 外壳侧边栏，已存在；铺满内容区避免两侧留白）
@@ -141,6 +141,8 @@ function animateCounts(root){
    仅在编辑模式开启时出现 —— 开关单一出处 = YJ.util.editUnlocked()（本站仓库 PAT 已验证存机）。
    iframe 与外壳同源共享 localStorage，直开本页与回壳内嵌判定一致；?edit=1 URL 开关已废除。 */
 var EDIT_MODE = YJ.util.editUnlocked();
+/* 编辑入口的唯一落点 = 名字区「档案直达」行尾（见 render() 的 extItems，§201）：本页页头不带编辑按钮，
+   页内其它指向编辑页的入口（草稿条「回编辑台」）同样以 EDIT_MODE 判定显隐。 */
 
 /* ── 编辑台草稿叠加（2026-09 预览定稿）：读 editor.js 草稿箱（localStorage，键同源）──
  * 把本马未提交的五字段改动叠加在 basic 值上渲染 + 页顶「草稿预览」提示条；
@@ -934,8 +936,22 @@ function render(h){
   if (hv.jbis_id) extLinks.push(
     '<a class="inline-flex items-center gap-1.5 text-[12px] font-medium text-secondary-foreground transition-colors hover:text-primary" target="_blank" rel="noopener noreferrer" href="https://www.jbis.or.jp/horse/'+encodeURIComponent(hv.jbis_id)+'/" title="新标签打开 JBIS 档案页" aria-label="在 JBIS 打开 '+esc(title)+' 的档案页">'+
     '<img src="../favicons/jbis.png" alt="" width="14" height="14" loading="lazy" onerror="this.style.display=\'none\'" class="h-[14px] w-[14px] flex-none rounded-[3px]">JBIS<span class="text-[10px] opacity-60">↗</span></a>');
-  var extSpan = extLinks.length
-    ? '<span class="ml-1 flex flex-none items-center gap-x-4 self-center max-md:self-start">'+extLinks.join('')+'</span>'
+  /* 编辑入口（§201 · 2026-12-04 用户定稿第二版）：挂「马名含义」行尾、紧随 netkeiba / JBIS 之后
+   * —— 用户否掉了页头版本（「编辑按钮放这里吧」），改挂这条「本马的出口」行：切马即随名字换 id，
+   * 位置天然属于「这一匹马」，不会像页头那样读成「整页的编辑」。
+   * 三条约束：① **恒出现**（编辑模式），不依附 extLinks —— 1/277 无 nk/jbis 的马也必须能进编辑台，
+   * 故 extSpan 的存续条件从「有外链」改为「有任一并列项」；② 站内动作与站外档案之间插 1px 竖线分区，
+   * 避免「编辑」被当成第三个外站链接误点；③ 移动端不再隐藏（用户明确要求），依赖 extSpan 既有的
+   * `max-md:self-start` 左对齐，不吃 meaningLine 的 flex-col 缩进。
+   * 对比度：不用 primary（#0aa7a0 仅 3.0:1，12px 不达标），走 secondary-foreground + semibold 轻度区分。 */
+  var extItems = extLinks.slice();
+  if (EDIT_MODE) {
+    if (extItems.length) extItems.push('<span class="h-3 w-px flex-none bg-border" aria-hidden="true"></span>');
+    extItems.push(
+      '<a class="inline-flex items-center gap-1 py-0.5 text-[12px] font-semibold text-secondary-foreground transition-colors hover:text-primary" href="edit.html?id='+encodeURIComponent(h.id)+'" title="在编辑台修改这匹马的基本信息">编辑<span class="text-[10px] opacity-60">↗</span></a>');
+  }
+  var extSpan = extItems.length
+    ? '<span class="ml-1 flex flex-none items-center gap-x-4 self-center max-md:self-start">'+extItems.join('')+'</span>'
     : '';
   /* 马名含义（basic.json `馬名意味` = studbook 意味・由来 原文）：名字行下方弱化一行。
    * 数据侧 268/277 有值，档案页此前从未展示；空值整行不渲染（不留「—」占位 —— 它是名字的注解，不是档案必填项），
