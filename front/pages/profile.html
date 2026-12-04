@@ -862,16 +862,26 @@ function renderOverview(hs){
 
 /* 主胜鞍（后端 merge_races 派生精选：重赏 > OP/L > 最高班赛 > 新馬/未勝利，最多 4 条）：
  * 展示在「数据概览」色带内的第二行（年份 + 赛名 + 等级徽章）。赛名去等级尾缀、徽章结构统一复用
- * 共享模块 front/public/race-rows.js（raceNameText / gradeBadge 单一出处）；空数组 → 整行不渲染。 */
+ * 共享模块 front/public/race-rows.js（raceNameText / gradeBadge 单一出处）；空数组 → 整行不渲染。
+ *
+ * 同名赛事合并（§204）：同一比赛赢过多次只占一条，年份升序以「·」连接（2021·2022 阪神大賞典）。
+ * 按**赛名分组**而不是相邻合并 —— 后端已按等级/日期降序排好，同名两条常被别的比赛隔开
+ * （2022 A / 2021 B / 2021 A），相邻判断会漏；分组后按首次出现顺序输出，保留原有先后语义。 */
 function majorWinsStrip(list){
   if(!Array.isArray(list) || !list.length) return '';
-  var rr=YJ.raceRows;
+  var rr=YJ.raceRows, groups=[], byName={};
+  list.forEach(function(w){
+    var nm=rr.raceNameText(w), g=byName[nm];
+    if(!g){ g=byName[nm]={name:nm, grade:w.格, years:[]}; groups.push(g); }
+    var y=String(w.日付||'').slice(0,4);
+    if(y && g.years.indexOf(y)<0) g.years.push(y);
+  });
   return '<div class="yj-ov-wins"><span class="yj-ov-k">'+esc(YJ.i18n.t("主勝鞍"))+' · MAJOR WINS</span>'+
-    list.map(function(w){
-      var y=String(w.日付||'').slice(0,4);
+    groups.map(function(g){
+      var ys=g.years.slice().sort();   /* 年份降序进场 → 展示按升序（2021·2022 读起来是先后顺序） */
       return '<span class="yj-ov-win">'+
-        (y?'<span class="yj-ov-win-y">'+esc(y)+'</span>':'')+
-        '<span class="yj-ov-win-n">'+esc(rr.raceNameText(w))+'</span>'+rr.gradeBadge(w.格)+'</span>';
+        (ys.length?'<span class="yj-ov-win-y">'+esc(ys.join('·'))+'</span>':'')+
+        '<span class="yj-ov-win-n">'+esc(g.name)+'</span>'+rr.gradeBadge(g.grade)+'</span>';
     }).join('')+'</div>';
 }
 
