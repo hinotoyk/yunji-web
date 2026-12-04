@@ -4,11 +4,11 @@
  * 语料 = 项目根 data 目录下的全部 .json（渲染数据，排除 _tmp 缓存）
  *        + config 目录下的全部 .json（站点品牌文案源，P3 起）
  *        + front 静态文案（index.html、pages 下 .html、public 下 .js，含 i18n 字典）
- * 源字体 = NotoSansSC-VF.ttf（可变），wght 轴限 300–700；2401 字符 / 3068 字形 / 1 片，替换旧 101 片（4.5MB）
+ * 源字体 = NotoSansSC-VF.ttf（可变），wght 轴限 300–700；2402 字符 / 3069 字形 / 1 片，替换旧 101 片（4.5MB）
  * 漏字 = 新数据带来的汉字未进子集时，按 body 字体栈尾（Noto Sans CJK SC / PingFang SC / Microsoft YaHei）降级，不出豆腐块
  * 重算 = npm run build 自动（字符集变了才真跑子集化）；强制重算 FONT_GEN=force npm run build
  * ============================================================ */
-/* yj-font: v=3 hash=ab4ff215e5ad929a chars=2401 in_src=2363 glyphs=3068 flavor=woff2 bytes=708432 wght=300-700 src=NotoSansSC-VF.ttf tool=fontTools4.69.1 at=2026-12-03T21:53:40Z */
+/* yj-font: v=3 hash=d6d948b961c9bf0c chars=2402 in_src=2364 glyphs=3069 flavor=woff2 bytes=708376 wght=300-700 src=NotoSansSC-VF.ttf tool=fontTools4.69.1 at=2026-12-04T11:27:39Z */
 @font-face {
   font-family: 'Noto Sans SC';
   font-style: normal;
