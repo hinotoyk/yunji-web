@@ -89,6 +89,15 @@ async function copyData() {
     }
   }
   await walk(resolve(__dirname, '../data'), resolve(__dirname, '../dist/data'), '');
+
+  // 前走索引（宿主注入 RC embed「前走」列用）：dist/data/entries-lastrun.json
+  // 只进 dist（源 data/ 不落盘，同 races-bundle）。失败 fail-soft：entries 页的 host.last 拿不到
+  // 索引 → 组件回落到自带的 lastRace/lastPop（即改造前的行为），页面不崩。
+  const lr = spawnSync(process.execPath, [resolve(__dirname, 'scripts/build-entries-lastrun.mjs')], { stdio: 'inherit' });
+  if (lr.status !== 0) {
+    console.warn('[entries-lastrun] 前走索引生成失败 exit=' + (lr.status === null ? 'signal' : lr.status)
+      + ' → entries 页「前走」回落组件自带数据（着顺/赛名有，人气可能缺）');
+  }
 }
 
 // 站点配置注入：

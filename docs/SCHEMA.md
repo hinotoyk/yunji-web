@@ -487,6 +487,37 @@
   0 请求，软过期秒开 + SWR 后台 `If-None-Match/If-Modified-Since` 校验，304 续期 / 200 更新+onUpdate，
   硬过期同步取、失败回退旧缓存；`caches` 不可用降级直连）。同控制器还管理 basic/stats/datechart/timeline/pedigree。
 
+## 8.5 entries-lastrun.json —— 前走索引（构建期派生，源 data/ 不落盘）
+
+**2026-12-05 定稿**：出走马表（`pages/entries.html`）内嵌 racing-calendar 组件后，组件「前走」列的
+赛名 / 着顺 / **人气** / 结果页链接**一律由本站数据注入**，不再依赖对方向 JBIS 马页另抓的
+`recent-pop.json`（那份缓存按种马圈定、无 CI 定时，易停更）。注入通道 = 组件宿主钩子
+`host.last(row)`（契约见 racing-calendar `docs/DESIGN.md` §10「宿主联动」）。
+
+- **生成**：`front/scripts/build-entries-lastrun.mjs`，由 `front/vite.config.js` 的 `copy-data` 插件在
+  构建收尾调用 → `dist/data/entries-lastrun.json`。**只进 dist**（与 races-bundle 同款：`data/` 仓库不落盘）。
+  失败 fail-soft：产物缺失 → 页面 `host.last` 拿不到索引 → 组件回落自带的 `lastRace/lastRank/lastPop`。
+- **格式**（`schema = yj.entries-lastrun/v1`）：
+
+```json
+{ "_meta": { "schema": "yj.entries-lastrun/v1", "generated": "…Z", "dim": ["日付","場名","R","レース名","結果","人気","url","タイム","着差"], "keep": 3 },
+  "horses": { "0001394871": [ ["2026-11-15","東京",1,"2歳未勝利",2,3,"https://race.netkeiba.com/race/result.html?race_id=202605050401","1:26.5","0.2" ] ] } }
+```
+
+- **键 = `basic.json` 的 `jbis_id`**（组件行里给的就是 JBIS 马 id）；值 = 该马**最近 3 走**（日付倒序）。
+  元组定长（键名会撑体积）：`日付 / 場名 / R(int) / レース名 / 結果(int|中止·取消·除外·失格) / 人気(int|"") / url / タイム / 着差`。
+- **url**：`venue_type=地方` → `nar.netkeiba.com/race/result.html?race_id=`，其余 → `race.netkeiba.com/...`（按 `race_id`）。
+- **取前走的规则在页面侧**（`pages/entries.html::lastOf`）：① 只取**日付 < 出走日**（同周末两日出走，
+  第二天的前走不能吃第一天已跑成绩）；② 优先按 JBIS `raceKey`（`20261115/105/01`）拆出的 (日期, R)
+  精确对齐，对不上退化为「出走日之前最近一场」；③ 未命中返回 `null`，组件逐字段回落。
+- **出赛间隔（2026-12-05 定稿）**：**独立一列「间隔」，位置在「前走」之前**（tier1/tier2 都有），
+  由本页计算并注入（组件只排版；未注入的宿主该列显示极淡的「—」）。口径 = 竞马惯用说法：
+  `出走日 − 前走日` 的**天数** → 不足 7 天记「连闘」；否则 `中{round(天数/7)}周`（7/8 天 → 中1周，14/15 天 → 中2周，
+  跨周会自然进位）。取不到前走（新馬 / 未命中）→ 该列显示「—」。
+  列宽：tier1 间隔 6.5% / 前走 18%，tier2 间隔 6.5% / 前走 17%（前走从 13% 扩宽、比赛与骑手让位）。
+- **速览记录（`速览: "sp"`）照常进索引**：着顺与人气都是已完赛的定值，与正式记录同值，无需区别对待。
+- 体积参考：277 匹 / 189 匹有记录 → 64KB（kzn 1221 匹 / 927 匹 → 360KB），走 `YJ.cache.fetch("lastrun")`（TTL 12h）。
+
 ## 9. races_edits.json —— 比赛记录人工编辑表（§104 批量表格）
 
 **写入者唯一 = 编辑台**（批量表格页 `edit-table.html` 草稿提交，GitHub API 原子 commit）；抓取管线**永不写它**。

@@ -95,6 +95,63 @@
       return m;
     }).catch(function () { HORSE_MAP = new Map(); return HORSE_MAP; });
   }
+
+  /* ---- 前走索引（2026-12-05 定稿：「前走」一律用本站数据，不再依赖 RC 自带的 JBIS 人气缓存）----
+   * 产物 = dist/data/entries-lastrun.json（构建期派生，源 = basic.json + races/*.json），
+   * 每匹最多 3 走，元组 = [日付, 場名, R, レース名, 結果, 人気, netkeibaURL, タイム, 着差]。
+   * 着顺与人气都是**已完赛的定值**，本站库里有；RC 那边的 recent-pop.json 要另抓 JBIS 马页且易停更。 */
+  var LAST_MAP = null;
+  function ensureLastRun() {
+    if (LAST_MAP) return Promise.resolve(LAST_MAP);
+    return YJ.cache.fetch("lastrun").then(function (d) {
+      var m = new Map();
+      Object.keys((d && d.horses) || {}).forEach(function (k) {
+        m.set(String(k), (d.horses[k] || []).map(function (t) {
+          return { d: t[0], v: t[1], r: t[2], n: t[3], s: t[4], p: t[5], u: t[6], t: t[7], m: t[8] };
+        }));
+      });
+      LAST_MAP = m;
+      return m;
+    }).catch(function () { LAST_MAP = new Map(); return LAST_MAP; });
+  }
+  /* JBIS 出馬表的 recent[0] 自带 raceKey（20261115/105/01）→ 用它精确定位同一天同一场，
+   * 避免「同场地同场次号的旧成绩」被误当成前走；对不上再退化为「出走日之前最近一场」。 */
+  function keyDateR(key) {
+    var m = /^(\d{4})(\d{2})(\d{2})\/(\d+)\/(\d+)$/.exec(String(key || ""));
+    return m ? { d: m[1] + "-" + m[2] + "-" + m[3], r: Number(m[5]) } : null;
+  }
+  /* 出赛间隔（2026-12-05）：出走日 − 前走日 → 「中N周 / 连闘」。
+   * 口径 = 竞马惯用说法：间隔一周（7 天，含 8 天的周六↔周日错位）=中1周，两周=中2周……
+   * 不足一周（次日/隔 1~3 天）记「连闘」；日期算不出来（缺前走）→ null（不显示该段）。 */
+  function intervalText(entryDate, lastDate) {
+    var a = Date.parse(String(entryDate) + "T00:00:00Z");
+    var b = Date.parse(String(lastDate) + "T00:00:00Z");
+    if (isNaN(a) || isNaN(b)) return null;
+    var days = Math.round((a - b) / 864e5);
+    if (days <= 0) return null;
+    if (days < 7) return "连闘";
+    return "中" + Math.round(days / 7) + "周";
+  }
+
+  function lastOf(row) {
+    if (!row) return null;
+    var runs = LAST_MAP ? LAST_MAP.get(String(row.horseId || "")) : null;
+    if (!runs || !runs.length) return null;
+    var before = String(row.date || "");
+    var cands = runs.filter(function (x) { return !before || x.d < before; });   /* 严格早于出走日 */
+    if (!cands.length) return null;                                              /* runs 已按日付倒序 */
+    var kr = keyDateR(row.lastRaceKey);
+    var hit = null;
+    if (kr) hit = cands.find(function (x) { return x.d === kr.d && x.r === kr.r; }) || null;
+    if (!hit) hit = cands[0];
+    return {
+      raceName: hit.n || null,
+      rank: hit.s === "" || hit.s == null ? null : hit.s,
+      pop: hit.p === "" || hit.p == null ? null : hit.p,
+      url: hit.u || null,
+      interval: intervalText(before, hit.d)
+    };
+  }
   function hostHooks(map) {
     return {
       /* 译名：港译 → 自译（组件按 kind 给自译加 * 号，并在表下给一行说明） */
@@ -109,7 +166,10 @@
       horse: function (jbisId) {
         var h = map.get(String(jbisId));
         return h && h.id != null ? "profile.html?horse=" + h.id : null;
-      }
+      },
+      /* 前走（2026-12-05 定稿）：赛名 / 着顺 / 人气 / netkeiba 结果页，全部由本站数据注入；
+       * 未命中（未建档、或该场还没入库）→ 返回 null，组件回落到它自带的 lastRace/lastRank/lastPop。 */
+      last: function (row) { return lastOf(row); }
     };
   }
 
@@ -126,8 +186,9 @@
       return;
     }
     return loadEmbed().then(function () {
-      return ensureHorseMap();
-    }).then(function (map) {
+      return Promise.all([ensureHorseMap(), ensureLastRun()]);
+    }).then(function (both) {
+      var map = both[0];
       /* 组件自带加载/失败/重试状态渲染；数据失败时组件 mount 会 reject，此处兜底不打断页面 */
       return window.RC_ENTRIES_EMBED.mount(mountEl, { base: RC_BASE, sire: SIRE, host: hostHooks(map) });
     }).catch(function (e) {

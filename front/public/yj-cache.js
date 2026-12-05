@@ -50,6 +50,10 @@ YJ.cache = (function () {
      * 抓取/匹配本地跑，CI 每日尽力抓（风控时沿用入库清单，见 video-task.yml）；两产物随 copy-data 进 dist。 */
     videoMap:  { ttl: TTL_DEF, url: function () { return YJ_DATA.url("video-map.json"); } },
     videoManual: { ttl: TTL_DEF, url: function () { return YJ_DATA.url("video_manual.json"); } },
+    /* 前走索引（2026-12-05）：构建期从 basic.json + races/*.json 派生，只进 dist（源 data/ 不落盘）。
+       entries 页用它经 racing-calendar embed 的 host.last 注入「前走」列（赛名/着顺/人气/netkeiba 链接）。
+       产物缺失（旧构建）→ entries 页静默回落组件自带数据。生成脚本 = front/scripts/build-entries-lastrun.mjs */
+    lastrun:   { ttl: TTL_DEF, url: function () { return YJ_DATA.url("entries-lastrun.json"); } },
     /* 跨站引用（2026-10-27）：jbis-sire-rank-history 派生产物。arg = "<board>/<jbisId>"
      * （如 "t4-gen-central@2023/0001237042"），URL 单一出处 = data-config.js YJ_DATA.remote.jbisRank；
      * 对方站每日构建发布，结构升级有 index.json/schema 可校验，失败由控制器回退旧缓存。
