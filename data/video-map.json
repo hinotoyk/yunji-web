@@ -1,15 +1,15 @@
 {
  "_meta": {
   "schema": "video-map/v2",
-  "updated": "2026-12-02 18:10:47",
+  "updated": "2026-12-07 11:38:48",
   "mid": 3493136521235298,
-  "auto": 120,
+  "auto": 121,
   "manual": 4,
-  "unmatched": 86,
+  "unmatched": 88,
   "multi_p": 4,
   "suspect": 0,
   "match_how": {
-   "精确": 120
+   "精确": 121
   }
  },
  "videos": {
@@ -1384,6 +1384,18 @@
     "bvid": "BV1v9at6QEWm",
     "url": "https://www.bilibili.com/video/BV1v9at6QEWm/",
     "title": "9月27日 阪神8R 3岁以上1胜Class コニーアイランド 1人气1着",
+    "video_title": "",
+    "page": 1,
+    "subtitle": false,
+    "match": "auto"
+   }
+  ],
+  "race:202609050206": [
+   {
+    "source": "bilibili",
+    "bvid": "BV1rdCgzoEdv",
+    "url": "https://www.bilibili.com/video/BV1rdCgzoEdv/",
+    "title": "12月6日 阪神6R 2岁新马 サンライズレガシー 1人气1着",
     "video_title": "",
     "page": 1,
     "subtitle": false,
