@@ -1,7 +1,7 @@
 {
  "_meta": {
   "schema": "basic/v1",
-  "updated": "2026-12-05 03:56:20",
+  "updated": "2026-12-07 02:59:24",
   "count": 277
  },
  "horses": [
@@ -9101,7 +9101,9 @@
     "Jpn": 0
    },
    "セリ取引価格": "1億3,750万円 (2025年 セレクトセール)",
-   "photo": "",
+   "photo": [
+    "data/photos/173-1.webp"
+   ],
    "races_file": "data/races/173.json",
    "pedigree_file": "data/pedigree/173.json",
    "受賞歴": []
