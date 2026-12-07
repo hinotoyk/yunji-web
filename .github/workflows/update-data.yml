@@ -64,14 +64,16 @@ jobs:
                                   # 实测 729 匹冷启动全量 6h02m（4866 请求，其中 5.1h 是限速等待），
                                   # 原来写 180 会在真正需要时先被砍掉。
     steps:
-      - uses: actions/checkout@v4
+      # action 统一 v7 系（node24 运行时）：v4/v5 系跑在已弃用的 node20 上，CI 会打
+      # 「Node.js 20 is deprecated」warning（2026-12-07 升，参数未变）。
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
       # 日期图断言校验（tests/_verify-datechart.cjs，--ci 末尾跑）需要 node；仅 stdlib，无需 npm install
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -161,15 +163,16 @@ jobs:
       # 限流（域级熔断 / 失败率 > 10%），命中就退出码 1 把 run 标红，让人知道「这轮是半份数据」。
       # 为什么不拦：被限流时抓到的仍是「半份但正确」的数据，丢掉比留着更亏（次日判变会自动补漏抓的马）；
       # 为什么要红：不红就会「全绿但静默漏抓」，比失败更难发现。
-      # ⚠ 副作用：status.yml / video-task.yml 的 job 条件都是 workflow_run.conclusion == 'success'
-      #   → 本 run 变红会连带当天不跑它们（抹消馬簿是 2 周滚动窗口，漏一天可接受）。
+      # 副作用（2026-12-07 已解除）：status.yml / video-task.yml 原本挂在 conclusion == 'success' 上，
+      #   本 run 变红会连带当天不跑它们（2026-12-03~06 实测连停 4 天）。现已改为 != 'cancelled'
+      #   —— 红只代表「这轮是半份数据」，不再连带停掉日频任务。
       # ⚠ 故意不加 if: always()：前面步骤已失败时没必要再判定，也不该掩盖原始错误。
       - name: 风控体检（被限流则标红，数据已提交不受影响）
         run: python scripts/run_health.py --fail --since "$RUN_START"
 
       - name: 上传运行日志
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: update-log-${{ github.run_id }}
           path: test-logs/

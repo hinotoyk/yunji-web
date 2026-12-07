@@ -4,7 +4,7 @@ name: status-task
 # NAR 竞走馬一覧(翻页) + keibabook 抹消馬簿/馬検索/近況履歴/馬详情 → 抹消/去向/調教師/kb_id 直写 basic.json
 # → merge_basic 套人工表 → 有变化才 commit+push（push 后显式触发 deploy.yml Pages 部署，见末步）。
 # 触发模型（2026-10-16 由独立定时改为串联，消除与 update-data 并发抢同一批文件）：
-#   update-data 跑完（conclusion=success）后由 workflow_run 自动触发 → 严格排在 update-data 之后，
+#   update-data 跑完（不论绿红，只要不是 cancelled）后由 workflow_run 自动触发 → 严格排在 update-data 之后，
 #   且触发时 main 已含其刚 push 的数据 → 天然拿到最新数据；两流程不再同时提交，fetch_log/basic 不再撞车。
 #   另保留 workflow_dispatch 手动兜底（如某天 update-data 未触发时可单独补跑 status）。
 # 前置要求：仓库 Settings → Actions → Workflow permissions → "Read and write permissions"
@@ -31,14 +31,18 @@ concurrency:
 
 jobs:
   status:
-    # 只在上游 update-data 成功结束后触发；失败/取消不跑（避免在旧数据上白跑）。手动 dispatch 时无 workflow_run 事件 → 放行。
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    # 触发口径（2026-12-07 定稿，原为 == 'success'）：上游 update-data **跑完就跑**，只排除 cancelled。
+    # 为什么不再看绿红：末尾「风控体检」是「红但不拦」—— 数据已提交部署完才判红，红 ≠ 数据坏
+    # （典型：studbook.jp 对 CI 出口 IP 长期 403 → 每天必熔断 → 每天必红）。挂在 success 上等于
+    # 让一个已知常态把日频任务永久停掉（2026-12-03~06 实测连停 4 天）。本任务自身幂等（只覆盖空值 /
+    # 只增不减），在半份数据上跑一轮的代价远小于静默不跑。
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion != 'cancelled' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20     # 全程 ~110 请求 × 1.5s 限速 ≈ 3 分钟，留足余量
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 

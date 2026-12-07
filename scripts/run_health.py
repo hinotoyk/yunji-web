@@ -15,8 +15,10 @@
 
 定位 = **红但不拦**（2026-12-01 定稿）：数据照常提交、照常部署，只是把 run 标红让人看一眼 ——
 被限流时抓到的仍是「半份但正确」的数据，丢掉比留着更亏；但静默漏抓必须留下痕迹。
-⚠ 副作用：`status.yml` / `video-task.yml` 的 job 条件都是 `workflow_run.conclusion == 'success'`，
-update-data 变红会连带当天不跑它们（抹消馬簿是 2 周滚动窗口，漏一天可接受）。
+副作用（2026-12-07 已解除）：`status.yml` / `video-task.yml` 原挂在 `workflow_run.conclusion == 'success'`
+上，update-data 变红会连带当天不跑它们（2026-12-03~06 实测连停 4 天）。现改为 `!= 'cancelled'`
+—— 红只表示「这轮是半份数据」，不再连带停掉日频任务。若今后新增挂在 workflow_run 上的下游任务，
+同样别用 `== 'success'` 做门槛。
 
 用法：
   python scripts/run_health.py                     # 只报告，退出码恒 0

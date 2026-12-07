@@ -23,12 +23,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0   # 落库步骤要 git pull --rebase，浅克隆 rebase 不可靠
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           # node 20 已在 runner 上弃用（checkout/setup-node 被强制跑 node 24，见运行注解警告）；
           # 升到 LTS 22，本地已用 node 22.12 验证 npm ci + build 通过。
@@ -40,7 +40,7 @@ jobs:
       # ② 重算时间线产物（时间线人工节点提交后不再需要本地手动 build_timeline）。
       # 两步均纯 stdlib、秒级、幂等（缓存缺失 read_cache 返回 {}；重排/套表与既有产物等值）。
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
