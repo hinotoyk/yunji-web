@@ -159,7 +159,7 @@
 | `python run_update.py --day 20261020[,20261021]` | 按天更新：SP 页当天落**速览**（只展示、不进统计）+ 旧速览转正式（db 记录整条替换，幂等） |
 | `python run_update.py --day auto` | 漏赛日检测 + 按天更新：库内最新日付+1 逐日探测到今天，赛日全扫（CI 每日用这条） |
 | `python run_update.py --promote [--days N]` | 只转正：把仍是 `速览: sp` 的记录抓一次成绩页 → merge **整条换成 db 记录**（平时由 `--day` 自动带上；`--fill` 为旧名仍可用） |
-| `python run_update.py --repair-course` | 修 `コース` 空值：按 race_id 重抓 SP 结果页回填（只有 SP 页有这个字段，db 页没有） |
+| `python run_update.py --repair-sp` | SP 结果页回填：按 race_id **回源一次**，一次全取该页独有的列 —— `条件記号` 组 / `馬身` / `コース`（只补缺失，不覆盖）；加 `--include-preview` 连 `速览` 记录一起补（默认跳过）。旧 `--repair-course` / `--repair-marks` / `--repair-margin` 为同义别名 |
 | `python run_update.py --check [--fix]` | 一致性校验（附「数据体检」报告，不阻断流程） |
 
 **被限流时 run 会变红（红但不拦）**：`update-data` / `update-day` 末尾都有一步「风控体检」（`python scripts/run_health.py --fail`）—— 域级熔断（某域连续 3 次被拒）或抓取失败率 > 10% 时退出码 1，把 run 标红；**数据在这之前已经提交并部署**，所以红 ≠ 数据坏，只是「这轮是半份数据，漏抓的马次日判变会自动补」。本地随时可跑 `python scripts/run_health.py` 看当轮体检（默认按报告生成时间倒推 6h 的窗口）。
@@ -190,7 +190,7 @@ node scripts/verify_caps.cjs               # 页面能力表（改过 features.j
 | 某匹马数据一直缺 | `python run_update.py --horse <id>` 定向跑；再看 `data/fetch_log.jsonl` 里该 host 的状态码 |
 | 最新比赛日期停在几天前 | `python run_update.py --day auto` 补扫漏掉的赛日；根因多为 GitHub cron 延迟跨日（2026-11-25 事故，auto 已兜住） |
 | 当天赛果抓不到、日志里 db 成绩页 0 条 | 正常情况下 `--day` 已用 SP 页当天落**速览**记录，不需要 db；速览记录只在比赛记录列表出现（带「速览」徽章、不进统计），等 2~3 天后 `python run_update.py --promote` 转正（`--day` 每天会自动带一次） |
-| 比赛记录里 `コース` 一列空着 | 障害战本身没有方向/段位（结构性）；其余空值是 netkeiba 2026-10 改版后成绩页路径的解析缺口 → `python run_update.py --repair-course` 回源 SP 补（只补空，不覆盖） |
+| 比赛记录里 `コース` 一列空着 | 障害战本身没有方向/段位（结构性）；其余空值是 netkeiba 2026-10 改版后成绩页路径的解析缺口 → `python run_update.py --repair-sp` 回源 SP 补（只补空，不覆盖） |
 | 全量跑到一半被掐断 | 连续 20 分钟无输出判卡死，属有意设计：不完整缓存不许合并提交 |
 | 访客数不涨 | `site.domains` 是否含当前域名；统计后台是否开了计数端点 |
 

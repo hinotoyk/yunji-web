@@ -244,6 +244,31 @@
   .yj-name-toggle[data-tip],.yj-pv[data-tip]{position:relative}
   .yj-name-toggle[data-tip]:hover::after,.yj-pv[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;font-size:11px;padding:4px 8px;border-radius:6px;white-space:nowrap;z-index:30;box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:400}
   .yj-name-toggle[data-tip]:hover::before,.yj-pv[data-tip]:hover::before{content:"";position:absolute;top:calc(100% + 1px);left:50%;transform:translateX(-50%);border:5px solid transparent;border-bottom-color:#1f2937;z-index:30}
+  /* 赛事列「条件标签」开关（2026-12）：与 .yj-name-toggle 同观感（同样从列头/汇总行触发），
+   * 差异在状态表达——关=灰（默认不展示），开=主色青 + 价签图标不透明。
+   * 只改图标/颜色，不改文案：状态靠 is-on 类与 aria-pressed 表达，避免两套文字。
+   * 提示文案含「当前已显示/已隐藏」，比 name-toggle 长 → 允许换行并限宽。 */
+  .yj-marks-toggle{display:inline-flex;align-items:center;gap:3px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;letter-spacing:inherit;opacity:.62;vertical-align:middle}
+  .yj-marks-toggle:hover{color:#0aa7a0;opacity:1}
+  .yj-marks-toggle.is-on{color:#0aa7a0;opacity:1}
+  .yj-marks-toggle .yj-marks-ico{width:11px;height:11px;opacity:.75;transition:opacity .18s}
+  .yj-marks-toggle.is-on .yj-marks-ico{opacity:1}
+  .yj-marks-toggle[data-tip]{position:relative}
+  .yj-marks-toggle[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);width:max-content;max-width:240px;white-space:normal;text-align:left;background:#1f2937;color:#fff;font-size:11px;line-height:1.6;padding:6px 9px;border-radius:6px;z-index:30;box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:400}
+  .yj-marks-toggle[data-tip]:hover::before{content:"";position:absolute;top:calc(100% + 1px);left:50%;transform:translateX(-50%);border:5px solid transparent;border-bottom-color:#1f2937;z-index:30}
+  /* 条件記号 chip（2026-12 · 出走资格/交流/限定/负重方式）：值存日文原值，显示中文短名（i18n.e），
+   * 悬停给完整释义（i18n.tip）—— `让磅`/`别定`/`特指` 这类译名光看字面不懂，必须有说明。
+   * 类名字面量 = race-rows.js 的 MK_CLS 表（content 扫得到，@layer 内不被裁）。
+   * 配色遵循全站数据语义色：開放=chart-2 青（中性信息）、交流=chart-3 橙（地方交流）、
+   * 限定/負磅=中性灰；红是「未完走」专用，此处不用。释义文案长（40~60 字）→ 允许换行并限宽。 */
+  .yj-mk{display:inline-block;margin-left:4px;border-radius:4px;padding:0 4px;font-size:10.5px;font-weight:600;line-height:1.55;border:1px solid;white-space:nowrap;vertical-align:1px}
+  .yj-mk-open{color:#0a8f88;border-color:#b6e5e2;background:#effbfa}
+  .yj-mk-exch{color:#b3720c;border-color:#f2d19a;background:#fdf7ec}
+  .yj-mk-limit{color:#6b7280;border-color:#e5e7eb;background:#f7f8f9}
+  .yj-mk-carry{color:#4b5563;border-color:#d8dce0;background:#f4f5f7}
+  .yj-mk[data-tip]{position:relative}
+  .yj-mk[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:0;transform:none;width:max-content;max-width:250px;white-space:normal;text-align:left;background:#1f2937;color:#fff;font-size:11px;line-height:1.6;padding:6px 9px;border-radius:6px;z-index:30;box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:400}
+  .yj-mk[data-tip]:hover::before{content:"";position:absolute;top:calc(100% + 1px);left:8px;border:5px solid transparent;border-bottom-color:#1f2937;z-index:30}
 
   /* ---------- 视频回放（§185 / §186 / §187；产出 = race-rows.js video 列 + yj-video.js + 编辑台 editor-table.js） ----------
    * 配色 = B 站品牌粉 #FB7299 及其浅阶（指定品牌色块，例外于「不写死 hex」约定，单一出处 = 此处，

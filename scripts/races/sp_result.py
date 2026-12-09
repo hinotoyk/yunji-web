@@ -7,8 +7,9 @@
 本模块把取值也搬到 SP 页上，于是「发现」与「取值」同源同页：**发现即落库**，与 db 的更新节奏脱钩。
 
 **它产出的记录与成绩页记录同字段同口径**（docs/SCHEMA.md §2），差异只在两处，都由本模块归一：
-  1. 着差：SP 是馬身制（`クビ`/`1.3/4`）且相对前一名；成绩页是秒制。本模块用同页「タイム」列
-     逐马换算成与成绩页完全一致的秒制值（含 1着的负号：1着 = 1着タイム − 2着タイム）。
+  1. 着差：SP 是馬身制（`クビ`/`1.3/4`）且相对前一名；db **马匹成绩页**是秒制（相对 1 着，1着取负差）。
+     本模块用同页「タイム」列换算成与成绩页一致的秒值写入 `着差`，**原始馬身串另写 `馬身`**
+     （`クビ`/`アタマ` 无法精确折马身，页面展示只用原值；详见 racelib.margin_value）。
   2. ペース：SP 页有 ラップタイム 表（200m 累计 + 单段），取「前半3F」与「末3F 之和」拼成
      `35.8-34.5`，与成绩页同式（无ラップ表的场次，如多数地方场 → 空串）。
 
@@ -291,7 +292,7 @@ def parse_page(html, domain="JRA", race_id=""):
             "厩舎": (tname.get_text(" ", strip=True).strip() if tname else g("厩舎")),
             "trainer_id": (TRAINER_RE.search(tm_["href"]).group(1)
                            if tm_ and TRAINER_RE.search(tm_["href"]) else ""),
-            "タイム": g("タイム"), "着差": g("着差"),
+            "タイム": g("タイム"), "着差": racelib.margin_value(g("着差")),
             "単勝": g("単勝"), "人気": g("人気"),
             "馬体重": bw.group(1) if bw else "",
             "増減": (bw.group(2) if bw and bw.group(2) is not None else ""),
@@ -352,6 +353,7 @@ def build_record(page, row, horse_name, date_hint="", jockey_map=None, trainer_m
         ladder = fetch_races.parse_honsho(page.get("_html") or "") or None
     grade = racelib.race_grade_resolve(page.get("_icon"), meta.get("レース名", ""), vt)
     cond = racelib.cond_from_racedata02(_d02_text(page)) or cond_name
+    marks = racelib.marks_from_racedata02(_d02_text(page))   # 条件記号/開放/交流/限定/負磅（场次级，存日文原值）
 
     cb = {
         "日付": meta.get("日付") or date_hint,
@@ -366,6 +368,13 @@ def build_record(page, row, horse_name, date_hint="", jockey_map=None, trainer_m
         "レース名": full_race_name(meta.get("レース名", ""), grade, cond),
         "格": grade,
         "条件": cond,
+        # 条件記号组（2026-12）：与 条件 正交 —— 条件=班次名，这组=出走资格/交流/限定/负重方式。
+        # 解析器单源 = racelib.marks_from_racedata02（db 富化路径 enrich_from_sp / repair_marks 走同一份）
+        "条件記号": marks["条件記号"],
+        "開放": marks["開放"],
+        "交流": marks["交流"],
+        "限定": marks["限定"],
+        "負磅": marks["負磅"],
         "距離": meta.get("距離", ""),
         "芝ダ": meta.get("芝ダ", ""),
         "馬場": meta.get("馬場", ""),
@@ -381,6 +390,8 @@ def build_record(page, row, horse_name, date_hint="", jockey_map=None, trainer_m
         "上り": row.get("上り", ""),
         "末脚": row.get("末脚", ""),
         "着差": row.get("着差秒", ""),
+        # 馬身：比赛页着差列原值（相对前一名，1者空）——与 `着差`（秒）并存，展示走这一列
+        "馬身": row.get("着差", ""),
         # ── 以下三列 SP 页拿不到（或口径不全）→ 速览记录留空，等 db 版本整条替换时自然带上。
         #    理由：通過 地方场无该列、ペース 障害战无 lap 表；賞金 SP 只有本賞金阶梯，
         #    缺付加賞（重赏/OP 入着差 0.6%~1.0%）。

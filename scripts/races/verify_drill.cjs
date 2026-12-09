@@ -94,7 +94,9 @@ const DRILL_F = ["surface:ダ", "venue:中央", "dist:中距离", "cond:良", "t
   "weight:470-480", "grade:ZZZ", "track:不存在", "sex:未知", "weight:ABC"].join(",");
 global.location = { search: "?f=" + encodeURIComponent(DRILL_F), href: "", pathname: "/pages/races.html", replace() {} };   /* pathname/replace 补全：页面「独立打开=自动回壳」分支（§82.13）要用 */
 global.YJ = {
-  i18n: { t: k => k, e: (f, v) => v, g: (f, v) => v },
+  /* tip = 枚举释义（§205 条件記号 chip 的 data-tip 取它）；stub 下与 e 同口径返回原值 ——
+   * 本冒烟验的是「页面脚本能跑通 + 口径一致」，不验中文文案（文案单一出处 = i18n.js，单独看该文件） */
+  i18n: { t: k => k, e: (f, v) => v, g: (f, v) => v, tip: (f, v) => v },
   device: { isMb() { return false; }, onChange() {}, isPc() { return true; } },
   bus: { onChange() {}, send() {} },
   selector: {
@@ -194,10 +196,26 @@ setTimeout(function () {
   ok(countFor("turn", "左") === rawTurn && rawTurn > 0, "turn:左 命中 " + countFor("turn", "左") + " == 源 " + rawTurn);
   const rawSex = allEntries.filter(en => sexOf(en.h.性別) === "牝").length;
   ok(countFor("sex", "牝") === rawSex && rawSex > 0, "sex:牝 命中 " + countFor("sex", "牝") + " == 源 " + rawSex);
+  /* 年龄（2026-12-08）：马级 `年齢`，URL 存裸数字 ?f=age:2；下拉显示「2岁」（单位 u 只在展示层） */
+  const rawAge2 = allEntries.filter(en => String(en.r.年齢 == null ? "" : en.r.年齢) === "2").length;
+  ok(countFor("age", "2") === rawAge2 && rawAge2 > 0, "age:2（裸数字）命中 " + countFor("age", "2") + " == 源 " + rawAge2);
+  ok(global.validFilterValue("age", "2") && !global.validFilterValue("age", "2岁"),
+    "validFilterValue：age 只认裸数字 2（展示名「2岁」丢弃）");
   const rawG2 = allEntries.filter(en => String(en.r.格 || "") === "2勝クラス").length;
   ok(countFor("grade", "2勝クラス") === rawG2 && rawG2 > 0, "grade:2勝クラス（新单级）命中 " + countFor("grade", "2勝クラス") + " == 源 " + rawG2);
   const rawTr = allEntries.filter(en => String(en.r.調教師 || "") === "矢作芳人").length;
   ok(countFor("trainer", "矢作芳人") === rawTr && rawTr > 0, "trainer:矢作芳人 命中 " + countFor("trainer", "矢作芳人") + " == 源 " + rawTr);
+  /* 条件記号组（2026-12，§205）：值存日文原值 → 白名单必须认原值，不认中文短名；
+   * open 的「国際 ⊃ 混」聚合口径必须与源独立重算一致（dimHit 特判的唯一验证点） */
+  ok(global.validFilterValue("open", "混") && !global.validFilterValue("open", "混合"),
+    "validFilterValue：open 只认日文原值 混（中文短名「混合」丢弃）");
+  const rawOpenMix = allEntries.filter(en => en.r.開放 === "混").length;
+  ok(countFor("open", "混") === rawOpenMix && rawOpenMix > 0, "open:混 命中 " + countFor("open", "混") + " == 源 " + rawOpenMix);
+  const rawOpenIntl = allEntries.filter(en => en.r.開放 === "国際" || en.r.開放 === "混").length;
+  ok(countFor("open", "国際") === rawOpenIntl && rawOpenIntl > 0,
+    "open:国際 命中 " + countFor("open", "国際") + " == 源「国際 ∪ 混」" + rawOpenIntl + "（聚合档口径）");
+  const rawHande = allEntries.filter(en => en.r.負磅 === "ハンデ").length;
+  ok(countFor("carry", "ハンデ") === rawHande && rawHande > 0, "carry:ハンデ 命中 " + countFor("carry", "ハンデ") + " == 源 " + rawHande);
   const rawJk = allEntries.filter(en => String(en.r.騎手 || "") === "武豊").length;
   ok(countFor("jockey", "武豊") === rawJk && rawJk > 0, "jockey:武豊 命中 " + countFor("jockey", "武豊") + " == 源 " + rawJk);
   const rawMps = allEntries.filter(en => String(en.h["母父"] || "") === "キングカメハメハ").length;

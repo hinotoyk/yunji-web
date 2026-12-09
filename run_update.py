@@ -21,8 +21,11 @@
                        --from-db（应急：改走成绩页取值）。
   --promote     只跑转正段：扫出仍带 速览="sp" 的记录，按马抓成绩页 → 整条替换（--days/--min-age 调窗口）。
                        平时由 --day 自动带上，这里用于人工补一轮（例如放宽窗口、db 积压后集中转正）。
-  --repair-course  修 コース 空值：按 race_id 重抓 SP 结果页（RaceData01 距离后第一段）回填历史空列。
-                       只有 SP 页有这个字段（db 成绩页恒空、db 比赛页也没有），故只能回源 SP。
+  --repair-sp    SP 结果页回填：按 race_id 回源**一次**，把这张页面独有的列一次全取 ——
+                 `条件記号` 组（RaceData02）/ `馬身`（着差列原值）/ `コース`（RaceData01 方向+段位）。
+                       三者同源同页，所以只请求一次。旧 --repair-course / --repair-marks /
+                       --repair-margin 三个入口保留为**同义别名**（逐列拆开会把同一 URL 请求三次）。
+                       不补 通過/ペース/賞金（归 db 成绩页），本賞金两侧都在同页解析阶梯、天然有值。
   --check       数据校验：引用完整性 + 通算战数 vs 文件出赛数（--fix 自动补跑）+ 日期图断言(node)
   --since N     轻量时段增量：只抓最近 N 天内出赛的马的成绩（不跑详情/判变，需配合 --races；
                 含台账环防海外台账马误伤）
@@ -41,7 +44,7 @@
     python run_update.py --day 20261129          # 补指定日（同样两段）
     python run_update.py --promote               # 只转正：速览记录换成 db 版本
     python run_update.py --promote --days 90     # 放宽回看窗口补一轮
-    python run_update.py --repair-course         # 补历史缺失的 コース（回源 SP 结果页）
+    python run_update.py --repair-sp             # 补历史缺失的 条件記号组 / 馬身 / コース（回源 SP 结果页，一次全取）
     python run_update.py --horse 1,2,3
     python run_update.py --races-force
     python run_update.py --check --fix
@@ -254,7 +257,9 @@ def main():
     g.add_argument("--day", help="按日更新（SP 落值 + 旧账补空）：YYYYMMDD / 逗号分隔 / auto")
     g.add_argument("--promote", "--fill", dest="promote", action="store_true",
                    help="只转正：速览记录抓成绩页 → 整条换成 db 记录（--fill 为旧名，仍可用）")
-    g.add_argument("--repair-course", action="store_true", help="修 コース 空值：回源 SP 结果页按 race_id 回填")
+    g.add_argument("--repair-sp", "--repair-course", "--repair-marks", "--repair-margin",
+                   dest="repair_sp", action="store_true",
+                   help="SP 结果页回填：一次抓取补 条件記号组 / 馬身 / コース（三个旧入口为同义别名）")
     g.add_argument("--check", action="store_true", help="数据校验")
     g.add_argument("--ledger", action="store_true", help="仅台账海外并入")
     g.add_argument("--video", action="store_true", help="视频回放：抓 B 站 UP 主清单 + 匹配落盘（本地跑，CI 不抓 B 站）")
@@ -269,11 +274,14 @@ def main():
                     help="配 --day：只落速览，不跑转正段")
     ap.add_argument("--from-db", action="store_true", help="配 --day：应急，改走 db 成绩页取值（会等 db 滞后）")
     ap.add_argument("--days", type=int, default=0, help="配 --promote：回看天数（默认 30）")
+    ap.add_argument("--include-preview", action="store_true",
+                    help="配 --repair-marks / --repair-margin：连 速览(sp) 记录一起补（默认跳过，等 db 转正整条替换）")
     ap.add_argument("--min-age", dest="min_age", type=int, default=-1,
                     help="配 --promote/--day：最少等几天再转正（默认 2）")
     args = ap.parse_args()
+    preview_args = ["--include-preview"] if args.include_preview else []
 
-    log(f"══ 更新开始 {TS} · 策略: {next(k for k in ('init','basic','races','horse','races_force','day','promote','repair_course','check','ledger','video','ci') if getattr(args, k))} ══ 日志: {LOG_FILE}")
+    log(f"══ 更新开始 {TS} · 策略: {next(k for k in ('init','basic','races','horse','races_force','day','promote','repair_sp','check','ledger','video','ci') if getattr(args, k))} ══ 日志: {LOG_FILE}")
     startup_notice()
 
     def lim():
@@ -348,8 +356,8 @@ def main():
         run_step("时间线·事件预计算", TIMELINE)
         run_step("日期图·数据预计算", DATECHART)
         run_step("统计·数据预计算", STATS)
-    elif args.repair_course:
-        run_step("比赛·コース 回填", RACES / "repair_course.py")
+    elif args.repair_sp:
+        run_step("比赛·SP 字段回填", RACES / "repair_sp.py", *preview_args)
         run_step("比赛·合并", RACES / "merge_races.py")
         run_step("时间线·事件预计算", TIMELINE)
         run_step("日期图·数据预计算", DATECHART)

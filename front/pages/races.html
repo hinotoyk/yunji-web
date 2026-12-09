@@ -57,6 +57,9 @@ function rowEmbedMbHTML(r){ return RR.rowEmbedMbHTML(r); }
 /* 跨马主表渲染 opts：马名走本页 horseText（NAME_VIEW 语言切换，量尺与渲染同源） */
 var ROW_OPT = { nameText: function(en){ return horseText(en); } };
 var NAME_TIP = "点击切换马名：日文名/英文名 ⇄ 港译名/自译名";
+/* 赛事列条件标签开关（外籍开放/交流竞走/赛事限定/负磅方式）：默认不展示，状态存在共享模块
+ * race-rows.js（localStorage 按站点前缀持久化）——本页只负责按钮位置与点击后重渲染。 */
+var MARKS_TIP = "赛事条件标签：外籍开放 · 交流竞走 · 赛事限定 · 负磅方式";
 
 /* ---- 着顺三态口径（对齐 JRA/netkeiba）----
  * 完赛 fin：数字着顺（1着～着外；将来若出现降着也是数字着顺，归此）
@@ -195,9 +198,11 @@ var LIB = null;   /* {horses:[], entries:[{h,r}]} */
 /* 已选维度：每个维度是数组，同维度多选=OR，跨维度=AND；空数组=不限
  * year=比赛年份（按比赛日付），byear=出生年份（按马 h.生年），两套独立可叠加 */
 var FLT = { venue:[], track:[], surface:[], dist:[], cond:[], grade:[], result:[], year:[], byear:[], horse:[],
-            turn:[], ninki:[], sex:[], trainer:[], jockey:[], mps:[], weight:[], breeder:[], owner:[], agari:[] };
+            turn:[], ninki:[], sex:[], age:[], trainer:[], jockey:[], mps:[], weight:[], breeder:[], owner:[], agari:[],
+            open:[], exch:[], limit:[], carry:[] };
 var DIM_KEYS = ["horse","venue","track","surface","dist","cond","grade","result","year","byear",
-                "turn","ninki","sex","trainer","jockey","mps","weight","breeder","owner","agari"];
+                "turn","ninki","sex","age","trainer","jockey","mps","weight","breeder","owner","agari",
+                "open","exch","limit","carry"];
 /* ?f=key:value,key2:value2 下钻（倾向统计矩阵行 → 独立模式预置筛选）；
  * 同时也是本页筛选状态的持久化格式（syncURL 双向回写，刷新/后退/分享均还原）
  * 同 key 重复=OR；值须与统计页口径完全一致（surface/dist/grade/ninki/sex/turn/trainer/jockey/track/venue/mps/
@@ -227,7 +232,8 @@ function pgSizeDef(){ return isMb() ? 10 : 100; }
  * 收进 .f-adv 折叠区。ADV_MANUAL=null=自动（隐藏维度有已选值即展开，如 ?f= 下钻）；用户点过按钮后固定。
  * PC 不折叠（渲染时不产生 .f-adv 包裹，行集随设备切换在 renderFilters 重建） */
 var ADV_MANUAL=null, ADV_OPEN=false;
-var HIDE_DIMS=["cond","agari","turn","byear","year","track","ninki","mps","jockey","trainer","breeder","owner","weight"];
+var HIDE_DIMS=["cond","agari","turn","byear","year","track","ninki","age","mps","jockey","trainer","breeder","owner","weight",
+               "open","exch","limit","carry"];   /* 条件記号组：PC 平铺在「级别」后，mb 收进高级筛选 */
 /* 出走马列名语言：0=日文名（无则英文名），1=港译名（无则自译名）；点击列头「出走马」切换 */
 var NAME_VIEW = 0;
 
@@ -270,7 +276,9 @@ var NINKI_OPTS = Array.apply(null,Array(18)).map(function(_,i){
 /* 赛道方向（コース名前缀 右/左 → 右转/左转；模块 12.2 曾删，倾向统计下钻恢复） */
 var TURN_OPTS = [
   {v:"右", l:"右转", tip:"右转·顺时针（コース名以「右」开头）"},
-  {v:"左", l:"左转", tip:"左转·逆时针（コース名以「左」开头）"}
+  {v:"左", l:"左转", tip:"左转·逆时针（コース名以「左」开头）"},
+  /* 直線：新潟芝1000m 的直線コース（コース 写 `直線A`，既非右也非左）——不列出来这批场次筛不到 */
+  {v:"直線", l:"直線", tip:"直線コース：新潟芝1000m，没有左右之分（コース 写「直線A/B」）"}
 ];
 var SEX_OPTS = [
   {v:"牡", l:"牡"}, {v:"牝", l:"牝"}, {v:"セン", l:"セン"}
@@ -366,6 +374,20 @@ var SURFACE_OPTS = [
 /* 竞马场分组：中央/地方按场细分，海外统一；
  * 地方 = NAR 全部 15 场，官方编号顺序（出处：地方競馬情報サイト 競馬場ガイド https://www.keiba.go.jp/guide/）；
  * 选中库内无记录的场 = 空结果，属正常；福山 2013 年废止不在列 */
+/* 条件記号组（2026-12）：出走资格 / 交流 / 限定 / 负重方式 —— 场次级维度（同场多驹共享）。
+ * 值一律是日文原值（与 races/*.json、races-bundle v3 一致），中文短名与释义的单一出处 =
+ * front/public/i18n.js（e=chip 文案 / tip=悬停说明），这里不重复写中文，避免两处维护漂移。 */
+var MARK_FIELD = { open:"開放", exch:"交流", limit:"限定", carry:"負磅" };
+var MARK_ENUM = { open:["混","国際"], exch:["指","特指"], limit:["牝","見習騎手"], carry:["馬齢","定量","別定","ハンデ"] };
+/* ⚠ limit 只列「牝 / 見習騎手」两个档：`見習騎手` 与 `若手騎手` 是**同一类赛事**（netkeiba 条件行写
+ * 見習騎手，JRA 番組表写 若手騎手 —— 2026-12-08 以 2026-10-17 新潟6R 双向核对确认）。若两值都做成选项，
+ * 会出两个同名「年轻骑手」档（一个 3 场、一个 0 场）。参差来源（历史/异源）出现的 `若手騎手` 由
+ * dimHit 归并进「見習騎手」档，URL 白名单也仍接受该原值。 */
+function markOpts(k){
+  var f = MARK_FIELD[k];
+  return MARK_ENUM[k].map(function(v){ return { v:v, l:YJ.i18n.e(f,v), tip:YJ.i18n.tip(f,v) }; });
+}
+
 var TRACK_CENTRAL = ["阪神","京都","東京","中京","札幌","中山","新潟","小倉","函館","福島"];
 var TRACK_LOCAL   = ["帯広","門別","盛岡","水沢","浦和","船橋","大井","川崎","金沢","笠松","名古屋","園田","姫路","高知","佐賀"];
 
@@ -380,7 +402,7 @@ function entryVal(en,key){
   if(key==="result") return r.結果;
   if(key==="year") return String(r.日付||"").slice(0,4);                        /* 比赛年份 */
   if(key==="byear") return String(en.h&&en.h.生年!=null?en.h.生年:"").slice(0,4); /* 出生年份 */
-  if(key==="turn"){ var cs=String(r.コース||""); return cs.slice(0,1)==="右"?"右":(cs.slice(0,1)==="左"?"左":""); }
+  if(key==="turn"){ var cs=String(r.コース||""); return cs.slice(0,1)==="右"?"右":(cs.slice(0,1)==="左"?"左":(cs.slice(0,2)==="直線"?"直線":"")); }
   if(key==="ninki") return ninkiBucket(r.人気);
   if(key==="sex"){ var sx=sexOf(en.h); return sx==="セ"?"セン":sx; }   /* 当前性别，非官方登录值 */
   if(key==="trainer") return r.調教師||"";
@@ -389,6 +411,9 @@ function entryVal(en,key){
   if(key==="weight") return weightBin(r.馬体重);   /* 当日 馬体重 档（同统计页口径） */
   if(key==="breeder") return String((en.h&&en.h.生産牧場)||"").trim();   /* 生产牧场（basic 现值，马属性） */
   if(key==="owner") return String((en.h&&en.h.馬主)||"").trim();         /* 马主（basic 现值，马属性） */
+  /* 条件記号组：场次级的出走资格/交流/限定/负重方式（障害·地方·海外为结构性空值，见 MARK_ENUM 注释） */
+  if(MARK_FIELD[key]) return r[MARK_FIELD[key]]||"";
+  if(key==="age") return r.年齢==null ? "" : String(r.年齢);   /* 比赛当时的马龄（马级字段，2/3/4…） */
   return "";
 }
 
@@ -399,6 +424,13 @@ function dimHit(en,k,v){
   if(k==="result") return resultMatches(r.結果,v);
   if(k==="horse") return String(en.h.id)===v;
   if(k==="agari") return (v==="金"||v==="银"||v==="铜") ? r.末脚===v : agariBucket(r.上り)===v;
+  /* 「国际」包含「混合」（国際 ⊃ 混）：国际竞走允许持込马 + 外国调教马，混合竞走只允许持込马。
+   * 若只做等值比较，筛「国际」就只剩 OP 以上的场次，混合场全被漏掉 —— 这是口径，不是 bug。
+   * （用户 2026-12-08 定稿：聚合档按此特判，同 gradeMatches 的「重赏」档写法） */
+  if(k==="open") return v==="国際" ? (r.開放==="国際"||r.開放==="混") : r.開放===v;
+  /* 「見習騎手」与「若手騎手」是同一类赛事的两种写法（netkeiba / JRA）：选项只留 見習騎手，
+   * 该档同时命中两值 —— 否则异源记录会在「年轻骑手」档里看不见（同上面 open 聚合档的写法） */
+  if(k==="limit") return v==="見習騎手" ? (r.限定==="見習騎手"||r.限定==="若手騎手") : r.限定===v;
   return entryVal(en,k)===v;
 }
 
@@ -425,11 +457,17 @@ function validFilterValue(k,v){
   else if(k==="cond") list=["良","稍重","重","不良"];
   else if(k==="grade") list=GRADE_OPTS.map(function(o){return o.v;});
   else if(k==="result") list=RESULT_OPTS.map(function(o){return o.v;});
-  else if(k==="turn") list=["右","左"];
+  else if(k==="turn") list=["右","左","直線"];   /* 直線：新潟芝1000（コース=直線A/B），URL ?f=turn:直線 需在白名单里 */
   else if(k==="ninki") list=NINKI_OPTS.map(function(o){return o.v;});
   else if(k==="sex") list=["牡","牝","セン"];
   else if(k==="weight") list=WEIGHT_BINS;
   else if(k==="agari") list=AGARI_OPTS.map(function(o){return o.v;});
+  /* 条件記号组：白名单必须是**日文原值**（URL ?f= 里存的就是原值，与 surface:芝 同款）；
+   * 漏这一步，分享出去的 ?f=open:混 会在应用时被静默丢弃（最难查的一类「筛选失效」）。
+   * limit 额外接受 `若手騎手`：它不在选项列表里（与 見習騎手 同义，见 MARK_ENUM 注释），
+   * 但旧链接/异源仍可能带来该值，不能让它被静默丢弃 */
+  else if(k==="limit") list=MARK_ENUM.limit.concat(["若手騎手"]);
+  else if(MARK_FIELD[k]) list=MARK_ENUM[k];
   else if(k==="year"||k==="byear") return /^\d{4}$/.test(v);
   else if(k==="horse") return LIB.horses.some(function(h){ return String(h.id)===v; });
   else return LIB.entries.some(function(en){ return entryVal(en,k)===v; });
@@ -480,10 +518,26 @@ function renderFilters(){
     var chips=opts.map(function(o){ return chip(key,o.v,o.l||o.v,o.tip,m[o.v]); }).join("");
     return '<div class="filter-row wide"><span class="filter-label">'+esc(label)+'</span><div class="filter-chips'+(extra?' '+extra:'')+'">'+chips+'</div></div>';
   };
+  /* 多维度合并成一条条件行：组名只在左侧出现一次，各维度名降级为 10.5px 簇内小标题。
+   * rows = [[簇,簇],[簇,簇]] —— **显式分行**（不靠 flex 自动折行：四簇总宽 > 容器时会折成「3+1」参差版式）。
+   * 用于条件記号组（2026-12-08 用户定稿）：外籍开放+交流竞走同一行、赛事限定+负磅方式同一行，
+   * 两行共用「赛事条件」一个标签名；维度语义仍各自独立，chip 点击/计数/选中态/URL 契约全不变。 */
+  var rowClusters=function(label,rows){
+    var body=rows.map(function(gs){
+      var cells=gs.map(function(g){
+        var m=facetCounts(g.k,g.opts);
+        var chips=g.opts.map(function(o){ return chip(g.k,o.v,o.l||o.v,o.tip,m[o.v]); }).join("");
+        return '<span class="f-cl"><span class="f-sub">'+esc(g.l)+'</span>'+chips+'</span>';
+      }).join("");
+      return '<span class="f-cr">'+cells+'</span>';
+    }).join("");
+    return '<div class="filter-row wide"><span class="filter-label">'+esc(label)+'</span><div class="filter-chips f-cls">'+body+'</div></div>';
+  };
   /* 人气/母父/骑手/调教师：与出走马同款搜索下拉（selector.js items 模式，compact+multi）：
-   * 已选 = f-tag 胶囊（× 删除），候选排除已选；排序与文案见 DIM_SEL；wide=false 并排半列 */
-  var selRow=function(key,wide){
-    return '<div class="filter-row'+(wide===false ? '' : ' wide')+'"><span class="filter-label">'+esc(dimCfg(key).l)+'</span>'+
+   * 已选 = f-tag 胶囊（× 删除），候选排除已选；排序与文案见 DIM_SEL；wide=false 并排半列；
+   * cls = 额外类（如 `f-col2` 把该行钉在第 2 列 —— 年龄要贴在「性别」正下方，不能让 grid 流把它排到左列） */
+  var selRow=function(key,wide,cls){
+    return '<div class="filter-row'+(wide===false ? '' : ' wide')+(cls ? ' '+cls : '')+'"><span class="filter-label">'+esc(dimCfg(key).l)+'</span>'+
       '<div class="filter-chips" id="fDimChips_'+key+'">'+dimTags(key)+
       '<div class="f-csel" id="fDimSel_'+key+'"></div></div></div>';
   };
@@ -544,6 +598,23 @@ function renderFilters(){
    * 后3F / 级别 / 竞马场·中央 / 竞马场·地方 / 竞马场·海外 / 人气-母父 / 骑手-调教师 / 生产牧场-马主 / 体重 */
   var _mb=isMb();
   var condRow=row("cond","马场状态",condOpts), agariRow=rowWide("agari","后3F",AGARI_OPTS);
+  /* 条件記号组四维（2026-12-08 定稿）：**不分断点，统一合成一条「赛事条件」行**（见 rowClusters），
+   * 行序 = 外籍开放+交流竞走 / 赛事限定+负磅方式。演进：v1 宽屏 2×2 两列网格（两个标签名各占半列）
+   * + 窄屏合并；用户指出宽屏也该合成一个条件名 → 两种版式统一，维度名降级为簇内小标题。
+   * 仍进 mb 高级筛选折叠区，否则第一屏从 7 行涨到 11 行，§162「mb 默认只留 7 行」被破坏 */
+  var mkGroups=[
+      [{k:"open",  l:"外籍开放", opts:markOpts("open")},
+       {k:"exch",  l:"交流竞走", opts:markOpts("exch")}],
+      [{k:"limit", l:"赛事限定", opts:markOpts("limit")},
+       {k:"carry", l:"负磅方式", opts:markOpts("carry")}]
+  ];
+  var mkRows=rowClusters("赛事条件",mkGroups);
+  /* 年龄（2026-12-08 用户要求）：马级字段 `年齢`，候选值有限且是数字 → 走 selector 下拉（可多选），
+   * 显示「3岁」、URL 存裸数字 ?f=age:3。PC 紧接「性别」下方；mb 收进高级筛选（守住 §162 七行第一屏）。 */
+  /* ⚠ 行序不能把「着顺」放到年龄之后：ageRow 钉在 grid 第 2 列（贴「性别」正下方），
+   * 若它是该行的第一个元素，左格会留空（用户 2026-12-08 截图指出）——「着顺」必须在它前面，
+   * 由 grid 自动流填进同一行左格，年龄占右格。 */
+  var ageRow=selRow("age",false,_mb?"":"f-col2");
   var primaryRows=
       horseRow+
       row("surface","跑道",SURFACE_OPTS)+
@@ -552,10 +623,12 @@ function renderFilters(){
       row("dist","距离",DIST_OPTS)+
       row("sex","性别",SEX_OPTS)+
       row("result","着顺",RESULT_OPTS)+
+      (_mb?"":ageRow)+
       (_mb?"":agariRow)+
-      rowWide("grade","级别",GRADE_OPTS);
+      rowWide("grade","级别",GRADE_OPTS)+
+      (_mb?"":mkRows);
   var advRows=
-      (_mb?condRow+agariRow:"")+   /* mb：马场状态/后3F 也进折叠区，保持卡片内相对顺序 */
+      (_mb?condRow+agariRow+mkRows+ageRow:"")+   /* mb：马场状态/后3F/条件記号组/年龄 也进折叠区，保持卡片内相对顺序 */
       row("turn","赛道方向",TURN_OPTS)+
       (byears.length?rowWide("byear","出生年份",byears.map(function(b){ return {v:b,l:b}; }),"filter-chips--years"):"")+
       (years.length?rowWide("year","比赛年份",years.map(function(y){ return {v:y,l:y}; }),"filter-chips--years"):"")+
@@ -748,7 +821,9 @@ function renderResults(){
     '共 <b class="text-[16px] text-primary">'+total+'</b> 场 · <b class="text-[16px] text-primary">'+nH+'</b> 匹'+
     (pages>1?'<span class="text-[11.5px] text-muted-foreground">当前第 '+PG.page+' 页 · 显示 '+list.length+' 条</span>':"")+
     (nPv?'<span class="yj-pv" data-tip="SP 结果页当天先落，netkeiba 数据页收录后自动替换为正式记录；速览记录不进统计/时间线/日期图">速览 '+nPv+'</span>':"")+
-    (isMb()?RR.nameToggleHTML("出走马", NAME_TIP, "ml-auto self-center"):"")+
+    (isMb()?'<span class="ml-auto self-center inline-flex items-center gap-3">'+
+      RR.marksToggleHTML("标签", MARKS_TIP, "")+
+      RR.nameToggleHTML("出走马", NAME_TIP, "")+'</span>':"")+
     '</div>';
   var empty='<div class="rounded-[10px] border border-border bg-card px-5 py-[48px] text-center text-[13px] text-muted-foreground">没有符合条件的比赛记录</div>';
   var listHtml;
@@ -814,6 +889,9 @@ function renderResults(){
       CUR_FS=fs; CUR_TH=TIER_TH[fs]||10;
       var VAL=libVal();
       var base=VAL.map(function(v,i){ return colMin(v,LIB_TH[i]); });
+      /* 赛事列头带「标签开关」按钮（价签图标 11px + 间距 3px）：表头比 LIB_TH 文本宽 14px，
+       * 不补进最小宽 → 列被表头撑开、整表超出容器出现横向滚动条（否则只有这一列永远不齐） */
+      if(LIB_RACE_IDX>=0) base[LIB_RACE_IDX]+=14;
       var add=base.map(function(){ return 0; });
       var slack=containerW-2-base.reduce(function(a,b){ return a+b; },0);
       if(slack>0){
@@ -829,7 +907,7 @@ function renderResults(){
       return { MIN:base.map(function(b,i){ return Math.round(b+add[i]); }), ink:ink };
     }
     /* 表头（含出走马语言切换按钮）与行都来自共享模块的 lib 列集 —— 本页不再逐列拼表头 */
-    var thead=RR.libTheadHTML({ nameToggle:true, nameTip:NAME_TIP });
+    var thead=RR.libTheadHTML({ nameToggle:true, nameTip:NAME_TIP, marksToggle:true, marksTip:MARKS_TIP });
     var rows=list.map(libRowHTML).join("");
     var cgHtml=function(MIN){ return '<colgroup>'+MIN.map(function(w){ return '<col style="width:'+w+'px">'; }).join('')+'</colgroup>'; };
     var cardHtml=function(MIN,fs){
@@ -906,7 +984,8 @@ function addHorse(id){
 /* ===== 人气/母父/骑手/调教师筛选：与出走马同款 selector（items 模式） ===== */
 /* fix=true（人气）：候选 1→18 固定升序、显示文本加「人気」；
  * wbin=true（体重）：候选 = WEIGHT_BINS 档位全集补零（无数据的档 n=0 也保留，§77）按档位升序；其余按出赛数降序 */
-var DIM_SEL=[{k:"ninki",l:"人气",fix:true},{k:"mps",l:"母父"},{k:"jockey",l:"骑手"},{k:"trainer",l:"调教师"},
+var DIM_SEL=[{k:"ninki",l:"人气",fix:true},{k:"age",l:"年龄",num:true,u:"岁"},
+             {k:"mps",l:"母父"},{k:"jockey",l:"骑手"},{k:"trainer",l:"调教师"},
              {k:"breeder",l:"生产牧场"},{k:"owner",l:"马主"},{k:"weight",l:"体重",wbin:true}];
 function dimCfg(key){
   for(var i=0;i<DIM_SEL.length;i++){ if(DIM_SEL[i].k===key) return DIM_SEL[i]; }
@@ -914,8 +993,9 @@ function dimCfg(key){
 }
 /* 维度中文名（已选条件摘要条用；chip 行 label 与这里保持一致） */
 var DIM_LABEL={horse:"出走马",venue:"场地",track:"竞马场",surface:"跑道",dist:"距离",cond:"马场状态",grade:"级别",
-               result:"着顺",year:"比赛年份",byear:"出生年份",turn:"赛道方向",ninki:"人气",sex:"性别",
-               trainer:"调教师",jockey:"骑手",mps:"母父",weight:"体重",breeder:"生产牧场",owner:"马主",agari:"后3F"};
+               result:"着顺",year:"比赛年份",byear:"出生年份",turn:"赛道方向",ninki:"人气",sex:"性别",age:"年龄",
+               trainer:"调教师",jockey:"骑手",mps:"母父",weight:"体重",breeder:"生产牧场",owner:"马主",agari:"后3F",
+               open:"外籍开放",exch:"交流竞走",limit:"赛事限定",carry:"负磅方式"};
 /* 摘要条里的值显示名：FLT 存的是 chip 的 v（与显示 l 不同源的维度在此换算；其余原样展示） */
 function dimValLabel(k,v){
   function opt(list){ for(var i=0;i<list.length;i++){ if(list[i].v===v) return list[i].l||list[i].v; } return null; }
@@ -923,6 +1003,8 @@ function dimValLabel(k,v){
   if(k==="dist")    return opt(DIST_OPTS)||v;
   if(k==="agari")   return opt(AGARI_OPTS)||v;
   if(k==="ninki")   return v+"人気";
+  if(k==="age")     return v+"岁";        /* 摘要条：2岁 / 3岁（URL 存的是裸数字） */
+  if(MARK_FIELD[k]) return YJ.i18n.e(MARK_FIELD[k],v);   /* 摘要条显示中文短名，不露日文原值 */
   return v;
 }
 /* 维度候选聚合：值 → 出赛场数（selector items 的 n），按场数降序 */
@@ -935,7 +1017,8 @@ function dimCounts(key){
 function dimTags(key){
   var d=dimCfg(key);
   return FLT[key].map(function(v){
-    return '<span class="f-tag">'+esc(d.fix?v+"人気":v)+'<button type="button" class="f-tag-x" data-fk="'+key+'" data-fv="'+esc(v)+'" title="移除该'+esc(d.l)+'">×</button></span>';
+    var txt = d.fix ? v+"人気" : (d.u ? v+d.u : v);   /* 年龄下拉显示「3岁」（u=单位），不是裸数字 */
+    return '<span class="f-tag">'+esc(txt)+'<button type="button" class="f-tag-x" data-fk="'+key+'" data-fv="'+esc(v)+'" title="移除该'+esc(d.l)+'">×</button></span>';
   }).join("");
 }
 function initDimSels(){
@@ -944,6 +1027,7 @@ function initDimSels(){
     if(!el || !LIB) return;
     var opts=dimCounts(d.k);
     if(d.fix) opts.sort(function(a,b){ return (+a.v)-(+b.v); });   /* 人气 1→18 固定升序 */
+    else if(d.num) opts.sort(function(a,b){ return (+a.v)-(+b.v); });  /* 年龄 2→3→4… 数值升序（字符串排序会把 10 排到 2 前） */
     else if(d.wbin){
       /* 体重档全集补零（§77 用户要求：当前数据无 540-550 / >550 出走也保留选项，n=0）；
        * 补齐后按 WEIGHT_BINS 档位升序 <400→400-410…540-550→>550 */
@@ -951,13 +1035,13 @@ function initDimSels(){
       WEIGHT_BINS.forEach(function(b){ if(!seen[b]) opts.push({v:b,n:0}); });
       opts.sort(function(a,b){ return WEIGHT_BINS.indexOf(a.v)-WEIGHT_BINS.indexOf(b.v); });
     }
-    var items=opts.map(function(o){ return {v:o.v, l:d.fix?o.v+"人気":o.v, n:o.n}; });
+    var items=opts.map(function(o){ return {v:o.v, l:(d.fix?o.v+"人気":(d.u?o.v+d.u:o.v)), n:o.n}; });
     YJ.selector.init({
       el: el,
       items: items,
       multi: true,
       compact: true,
-      placeholder: "搜索"+d.l+"添加…",
+      placeholder: (d.num?d.l+"（可多选）…":"搜索"+d.l+"添加…"),
       excluded: function(it){ return FLT[d.k].indexOf(it.v)>=0; },
       onSelect: function(it){ addDim(d.k, it.v); }
     });
@@ -1033,6 +1117,9 @@ function bindPager(){
   body.addEventListener("click",function(e){
     var tgl=e.target.closest?e.target.closest(".yj-name-toggle"):null;
     if(tgl){ NAME_VIEW=NAME_VIEW?0:1; renderFilters(); renderResults(); return; }
+    /* 赛事列条件标签显隐（§206）：状态在 race-rows.js，本页只管重渲染（列宽量尺含 chip 宽，必须重算） */
+    var mk=e.target.closest?e.target.closest(".yj-marks-toggle"):null;
+    if(mk){ RR.setMarks(!RR.marksOn()); renderResults(); return; }
     var btn=e.target.closest?e.target.closest(".pg-btn, .pg-nav"):null;
     if(btn && !btn.disabled && btn.dataset.page){
       var p=parseInt(btn.dataset.page,10);

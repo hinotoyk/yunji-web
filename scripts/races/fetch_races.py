@@ -209,6 +209,7 @@ def to_contract_b(rec, horse_name):
         "人気": rec.get("人気", ""), "単勝": rec.get("オッズ", ""), "結果": result,
         "タイム": rec.get("タイム", ""), "上り": rec.get("上り", ""), "末脚": rec.get("末脚", ""),
         "着差": rec.get("着差", ""),
+        "馬身": "",          # db 成绩页无馬身列（只有秒制着差）→ 由 enrich_from_sp 回填
         "通過": rec.get("通過", ""), "ペース": rec.get("ペース", ""),
         "馬体重": rec.get("馬体重", ""), "増減": rec.get("増減", ""), "賞金": prize_yen,
         "本賞金": 0,
@@ -232,6 +233,7 @@ def enrich_from_sp(cb, sp_html):
         cb["条件"] = racelib.race_meta_from_name(name)[1]
         cb["発走"] = ""
         cb["コース"] = ""
+        cb.update(racelib.marks_from_racedata02(""))   # 条件記号组置空：键集与 SP 路径一致（缺页面不丢结构）
         return
     soup = common.BeautifulSoup(sp_html, "lxml")
     icon_m = re.search(r"Icon_GradeType(\d+)", sp_html)
@@ -240,6 +242,9 @@ def enrich_from_sp(cb, sp_html):
     d02_text = d02.get_text(" ", strip=True) if d02 else ""
     cb["格"] = racelib.race_grade_resolve(icon, name, venue)
     cb["条件"] = racelib.cond_from_racedata02(d02_text) or racelib.race_meta_from_name(name)[1]
+    # 条件記号组（条件記号/開放/交流/限定/負磅）：与 `条件` 同一段 RaceData02 文本，零额外请求；
+    # 解析器单源 = racelib.marks_from_racedata02（速览路径 sp_result.parse_page 与 repair_marks 同款）
+    cb.update(racelib.marks_from_racedata02(d02_text))
 
     d01 = soup.find("div", class_="RaceData01")
     d01_text = d01.get_text(" ", strip=True) if d01 else ""
@@ -261,6 +266,10 @@ def enrich_from_sp(cb, sp_html):
         cb["性"] = sex
     if age and not str(cb.get("年齢") or "").strip():
         cb["年齢"] = age
+
+    # 馬身：db 成绩页没有这列（只有秒制着差）→ 同页「着差」列补。1着为空是 netkeiba 口径，不填 0
+    if not str(cb.get("馬身") or "").strip():
+        cb["馬身"] = margin_from_sp(soup, cb)
 
     if racelib.needs_honsho(cb):
         ladder = parse_honsho_nar(sp_html) if (venue or "").strip() == "地方" else parse_honsho(sp_html)
@@ -327,6 +336,17 @@ def sexage_from_sp(soup, cb):
     if not m:
         return "", ""
     return ("セ" if m.group(1).startswith("セ") else m.group(1)), m.group(2)
+
+
+def margin_from_sp(soup, cb):
+    """SP 结果页「着差」列 → 馬身原值（`1.1/4`/`クビ`/`大差`；1着为空）。
+    db 马匹成绩页只有秒制着差，馬身只能从比赛页取 —— 故本条与 性齢/厩舎 同源于同一张页。
+    非入着（中止/取消/除外/失格）该列恒空，不另行判断。"""
+    tds, idx = find_race_row(soup, cb)
+    i = idx.get("着差")
+    if not tds or i is None or i >= len(tds):
+        return ""
+    return racelib.margin_value(tds[i].get_text("", strip=True))
 
 
 def find_stable_cell(soup, cb):

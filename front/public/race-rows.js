@@ -129,6 +129,63 @@ YJ.raceRows = (function () {
     return '<span class="yj-pv" data-tip="SP 速览：结果当天先落，netkeiba 数据页收录后自动替换为正式记录（暂不计入统计）">速览</span>';
   }
 
+  /* ---- 条件記号 chip（2026-12）：場次級的出走資格 / 交流 / 限定 / 負重方式 ----
+   * 数据侧 = races/*.json 的 開放/交流/限定/負磅（场次字段，值存页面日文原值：混/国際/指/特指/
+   *   牝/見習騎手/若手騎手/馬齢/定量/別定/ハンデ），**这里只做展示层翻译**（i18n.e 中文短名 +
+   *   i18n.tip 释义）—— 与 芝ダ/性別「存原值、显示中文」同款，不改数据。
+   * 空值整项不出：障害/地方/海外的条件是结构性无值（页面本身不写这层），不是 false。
+   * 三处共用（COL.race 的 pc / mbItem / mbTop），与 distText「PC 表与 mb 卡片同一文案」同口径。
+   * ⚠ MK_CLS 的类名必须字面量成表（不能拼 "yj-mk-"+k）—— Tailwind content 扫不到就会被裁。 */
+  var MK_FIELDS = ["開放", "交流", "限定", "負磅"];
+  var MK_CLS = { "開放": "yj-mk yj-mk-open", "交流": "yj-mk yj-mk-exch", "限定": "yj-mk yj-mk-limit", "負磅": "yj-mk yj-mk-carry" };
+
+  /* ---- 标签显隐开关（2026-12 用户要求「赛事列加按钮，默认不展示」）----
+   * 状态单一出处 = 本模块：页面只调 YJ.raceRows.setMarks(bool) 后重渲染，不在页面各存一份。
+   * 持久化走 localStorage，键经 storeKey（§105 站点前缀），且**首次取用时才求值**——
+   *   本模块可能早于 site-config.js 加载（races/datechart 页顺序），加载期求值会静默退回共享键。
+   * 默认 false：chip 不生成 HTML（不是 CSS 隐藏），列宽量尺因此天然不含 chip，口径与「没有这功能」一致。 */
+  var MARKS_KEY = "race-marks";
+  var _marks = null;
+  function marksOn() {
+    if (_marks === null) {
+      _marks = false;
+      try {
+        var k = (window.YJ && YJ.util && YJ.util.storeKey) ? YJ.util.storeKey(MARKS_KEY) : null;
+        if (k && window.localStorage && localStorage.getItem(k) === "1") _marks = true;
+      } catch (e) { /* 隐私模式/禁 storage → 保持默认不展示 */ }
+    }
+    return _marks;
+  }
+  function setMarks(on) {
+    _marks = !!on;
+    try {
+      var k = (window.YJ && YJ.util && YJ.util.storeKey) ? YJ.util.storeKey(MARKS_KEY) : null;
+      if (k && window.localStorage) localStorage.setItem(k, _marks ? "1" : "0");
+    } catch (e) { /* 存不住就只做本页开关，不抛错 */ }
+    return _marks;
+  }
+  function marksChips(r) {
+    var out = "";
+    if (!r || !marksOn()) return out;   /* 关闭态 = 整段不渲染（不是 display:none） */
+    for (var i = 0; i < MK_FIELDS.length; i++) {
+      var f = MK_FIELDS[i], v = r[f];
+      if (!v) continue;
+      var zh = YJ.i18n.e(f, v), tp = YJ.i18n.t(f) + "：" + YJ.i18n.tip(f, v);
+      out += '<span class="' + MK_CLS[f] + '" data-tip="' + esc(tp) + '">' + esc(zh) + '</span>';
+    }
+    return out;
+  }
+  /* 量宽用：关闭态 0；开启态按 chip 实际字宽累加（含左右 padding/border/margin ≈ 14px） */
+  function marksWidth(r, ctx) {
+    if (!r || !marksOn() || !ctx || !ctx.txt) return 0;
+    var w = 0;
+    for (var i = 0; i < MK_FIELDS.length; i++) {
+      var f = MK_FIELDS[i], v = r[f];
+      if (v) w += ctx.txt(YJ.i18n.e(f, v), 10.5) + 14;
+    }
+    return w;
+  }
+
   /* ---- 场地+R 组合文案：阪神9R / 京都5R / 东京1R ---- */
   function venueR(r) {
     var s = (r && r.場名) || "";
@@ -189,6 +246,21 @@ YJ.raceRows = (function () {
       esc(label) + ' <span class="yj-name-ico">⇄</span></button>';
   }
 
+  /* ---- 赛事列「显示标签」开关按钮（.yj-marks-toggle）HTML 单一出处 ----
+   * 位置 = 赛事列头（PC 表）；mb 无列头 → 由页面把同一按钮挂到汇总行右侧（与 出走马 按钮并列）。
+   * 图案用手写 SVG 价签，不用 emoji；开/关只靠 is-on 类（主色）与 aria-pressed 表达，文案不变。
+   * tip 由本函数拼「当前状态」后缀 —— 调用方只给一句静态说明，避免每个页面各写一份状态文案。 */
+  function marksToggleHTML(label, tip, cls) {
+    var on = marksOn();
+    var tp = (tip || "赛事条件标签") + "（" + (on ? "当前已显示，点击隐藏" : "当前已隐藏，点击显示") + "）";
+    return '<button type="button" class="yj-marks-toggle' + (on ? " is-on" : "") + (cls ? " " + cls : "") +
+      '" aria-pressed="' + (on ? "true" : "false") + '" data-tip="' + esc(tp) + '">' +
+      esc(label) +
+      '<svg class="yj-marks-ico" viewBox="0 0 16 16" width="11" height="11" fill="none" aria-hidden="true">' +
+      '<path d="M2.6 2.6h4.9l6.2 6.2-4.9 4.9-6.2-6.2z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>' +
+      '<circle cx="5.3" cy="5.3" r="1.05" fill="currentColor"/></svg></button>';
+  }
+
   /* ---- 单元格类名（PC）：embed 与 lib 两套 padding；数字列加 tabular-nums ---- */
   var TC = "px-1 py-1.5 text-center tabular-nums whitespace-nowrap";
   var TT = "px-1 py-1.5 text-center whitespace-nowrap";
@@ -217,6 +289,29 @@ YJ.raceRows = (function () {
   }
   /* 该行是否未完走（无着顺行 → 整行淡化 / 时间着差显示「—」） */
   function isDnf(r) { return typeof r.結果 === "string"; }
+  /* 馬身原值 → 展示文案：数字分数折成 ½/¾/1¼/1½/1¾/3½，四个具名级差走 i18n（鼻差/头差/颈差/大差）。
+   * netkeiba 着差列口径 = **相对前一名**，1 着为空串（不是 0）→ 展示「—」，不臆造 0 马身。 */
+  var FRAC = { "1/4": "¼", "1/2": "½", "3/4": "¾" };
+  var MARGIN_NAMED = /^(ハナ|アタマ|クビ|大差|同着)$/;
+  function marginText(v) {
+    var s = String(v == null ? "" : v).trim();
+    if (!s) return "";
+    var zh = YJ.i18n.e("馬身", s);
+    if (zh !== s) return zh;                       /* ハナ/アタマ/クビ/大差/同着 */
+    var p = s.split("."), f = p[1];
+    if (f == null) return FRAC[s] || s;            /* 纯分数 1/2 / 整数 1 */
+    return (p[0] || "") + (FRAC[f] || f);          /* 1.1/4 → 1¼ */
+  }
+  function marginCell(r) {
+    if (isDnf(r)) return "—";
+    var raw = String(r.馬身 == null ? "" : r.馬身).trim();
+    if (!raw) return "—";
+    var txt = marginText(raw);
+    /* 具名级差才挂释义（鼻差/头差/颈差/大差 字面不自明）；数字分数不加 title。
+     * 用白名单判断而不是「译名≠原值」：`大差`/`同着` 的中文与原文同形，等值判断会漏掉释义。 */
+    if (!MARGIN_NAMED.test(raw)) return esc(txt);
+    return '<span title="' + esc(YJ.i18n.tip("馬身", raw)) + '">' + esc(txt) + "</span>";
+  }
   /* 跑道+距离合并文案：草2200 / 泥1500 / 障1000 / AW1000 —— PC 表与 mb 卡片同一文案（用户定稿 §53.5） */
   function distText(r) { return surfaceShort(r.芝ダ) + num(r.距離); }
 
@@ -250,13 +345,13 @@ YJ.raceRows = (function () {
     race: {
       th: "レース名", flex: true,
       cls: "px-1 py-1.5 text-center min-w-[80px] whitespace-normal", clsLib: TTL,
-      pc: function (r) { return raceLink(r) + gradeBadge(r.格) + previewBadge(r); },
+      pc: function (r) { return raceLink(r) + gradeBadge(r.格) + previewBadge(r) + marksChips(r); },
       mbItem: function (r, en, o, lb) {
-        var g = gradeBadge(r.格), n = raceLink(r);
-        if (!n) return g ? mbi(null, g, { raw: true }) : "";
-        return mbi(null, n, { cls: "yj-race", after: g + previewBadge(r) });
+        var g = gradeBadge(r.格), n = raceLink(r), mk = marksChips(r);
+        if (!n) return g ? mbi(null, g + mk, { raw: true }) : (mk ? mbi(null, mk, { raw: true }) : "");
+        return mbi(null, n, { cls: "yj-race", after: g + previewBadge(r) + mk });
       },
-      mbTop: function (r) { return raceLink(r) + gradeBadge(r.格) + previewBadge(r); },
+      mbTop: function (r) { return raceLink(r) + gradeBadge(r.格) + previewBadge(r) + marksChips(r); },
       min: function (ctx) { return ctx.page(function (en) { return raceMeasure(en, ctx); }); }
     },
     distMerged: {   /* 唯一的「距离」列：跑道+距离合并（草2200 / 泥1500 / 障1000 / AW1000）
@@ -328,6 +423,13 @@ YJ.raceRows = (function () {
       mbItem: function (r, en, o, lb) { return isDnf(r) ? "" : mbi(lb, num(r.着差), { cls: "diff" }); },
       min: function (ctx) { return ctx.fmt("±1.1"); }
     },
+    margin: {
+      /* 馬身 = 比赛页着差列原值（相对前一名，1着空）→ 展示列；着差（秒）口径保留但页面暂不展示 */
+      th: "馬身", cls: TT, clsLib: TTL, mbLabel: "馬身",
+      pc: function (r) { return marginCell(r); },
+      mbItem: function (r, en, o, lb) { return isDnf(r) ? "" : mbi(lb, marginCell(r), { cls: "diff" }); },
+      min: function (ctx) { return ctx.fmt("1¾"); }
+    },
     agari: {
       th: "上り", cls: TC, clsLib: TCL, mbLabel: "上り",
       pc: function (r) { return agariBadge(r); },   /* 金银铜 → 人気/着順同款徽章（§100） */
@@ -390,7 +492,7 @@ YJ.raceRows = (function () {
    * ★ 基准 = 比赛记录页（races.html）跨马主表 / mb 卡片 的字段与顺序（用户定稿，§53.5）。
    *   内嵌表（profile 下段）与日期统计明细 = 基准的**子集**：只通过 `hide` 清单隐藏字段，
    *   列序恒随基准（各视图**不再各写一份列清单**）→ 加列 / 调序 / 改列只改基准，各视图自动跟随。
-   *   lib   = 基准全量（22 列，§78 增 性齢、§101 上り 紧随着順）
+   *   lib   = 基准全量（23 列 = 基准 24 − 已下线的 着差；§78 增 性齢、§101 上り 紧随着順、2026-12 增 馬身）
    *   embed = 隐藏 天候/頭数/着差/賠率 → 18 列（§159 全站统一：profile 内嵌 / datechart 明细都展示
    *     枠番/馬番——datechart.json 短键产物已同步补 wk/ub 字段；
    *     opts.horse 时含馬名，否则 17 列、
@@ -404,20 +506,25 @@ YJ.raceRows = (function () {
                                                          * sexage = 馬名槽后的元信息槽（§78；embed 视图也展示，§78.1） */
   var BASE_LINES = [
     ["race", "distMerged", "tenki", "baba"],
-    ["time", "chakusa", "agari"],
+    ["time", "margin", "agari"],
     ["waku", "umaban", "tosu", "kinryo", "ninki"],
     [{ k: "bw", label: "体重" }, { k: "odds", label: "赔率" }, "prize"],
     ["jockey", "trainer", "video"]
   ];
-  /* 基准列序（23 列，§78 增 性齢 紧随馬名、§101 上り 紧随着順、§185 末位增 動画）：馬名 → 性齢 → 日付 → 場名 → レース名 → 距離 → 天候 → 馬場 →
-     枠番 → 馬番 → 頭数 → 斤量 → 人気 → 着順 → 上り → タイム → 着差 → 体重 → 賠率 → 賞金 → 騎手 → 調教師 → 動画 */
+  /* 基准列序（24 列，§78 增 性齢 紧随馬名、§101 上り 紧随着順、§185 末位增 動画、2026-12 增 馬身）：馬名 → 性齢 → 日付 → 場名 → レース名 → 距離 → 天候 → 馬場 →
+     枠番 → 馬番 → 頭数 → 斤量 → 人気 → 着順 → 上り → タイム → 馬身 → 体重 → 賠率 → 賞金 → 騎手 → 調教師 → 動画
+     （着差（秒）仍在基准里、仍在数据里，但列在 OFF_COLS → 页面暂不展示，见该常量注释） */
   var BASE_COLS = ["horse", "sexage", "date", "venue", "race", "distMerged", "tenki", "baba", "waku", "umaban", "tosu",
-                   "kinryo", "ninki", "place", "agari", "time", "chakusa", "bw", "odds", "prize", "jockey", "trainer", "video"];
+                   "kinryo", "ninki", "place", "agari", "time", "margin", "bw", "odds", "prize", "jockey", "trainer", "video"];
+  /* 暂时下线的列（2026-12 用户定稿「着差先不展示，换成馬身」）：列定义与数据**都保留**，
+   * 只是不通向 PC 表与 mb 卡片 —— 想恢复删掉这一项即可（不是删列）。 */
+  var OFF_COLS = ["chakusa"];
 
   var VIEWS = {
     embed: {
       thCls: "px-1 py-2 text-center text-[11.5px] font-semibold whitespace-nowrap tracking-[.5px]",
-      hide: ["tenki", "tosu", "chakusa", "odds"],   /* §159 枠番/馬番 解禁（profile 内嵌/datechart 明细统一展示） */
+      hide: ["tenki", "tosu", "chakusa", "odds", "margin"],   /* §159 枠番/馬番 解禁（profile 内嵌/datechart 明细统一展示）
+                                                              * 2026-12：馬身 只进比赛记录页主表（lib），内嵌/明细保持 18 列不变 */
       onlyIfHorse: ["horse"],              /* 无馬名上下文（profile 下段单马）时整列不出现 */
       th: {}, mbLabel: {},
       /* §164/§165：mb 卡片与 lib 同一基准分组且全字段展示（hide 仅作用于本视图 PC 表格） */
@@ -440,6 +547,7 @@ YJ.raceRows = (function () {
     var out = [];
     BASE_COLS.forEach(function (k) {
       if (V.hide.indexOf(k) >= 0) return;
+      if (OFF_COLS.indexOf(k) >= 0) return;
       if (V.onlyIfHorse.indexOf(k) >= 0 && !hasHorse(null, o)) return;
       var c = COL[k];
       if (!c) throw new Error("race-rows: 未知列 " + k);
@@ -464,7 +572,9 @@ YJ.raceRows = (function () {
     var pad = (ctx.curFS >= 13.5) ? 8 : 7;
     /* 速览徽章也参与量宽：否则带徽章的行会把赛事名列挤宽（与表头/其它行不齐） */
     var pv = (r.速览 === "sp") ? (ctx.txt("速览", ctx.curTH + 1) + 6 + 12) : 0;
-    return { t: raceNameText(r), x: (gk ? (ctx.txt(GLABEL[r.格], ctx.curTH + 1) + 6 + pad * 2) : 0) + pv };
+    /* 条件标签同样参与量宽（仅在开关打开时非 0）：否则标签会把赛事列挤出计算的列宽 */
+    var mk = marksWidth(r, ctx);
+    return { t: raceNameText(r), x: (gk ? (ctx.txt(GLABEL[r.格], ctx.curTH + 1) + 6 + pad * 2) : 0) + pv + mk };
   }
 
   /* ================= 渲染器（表头 / 行 / mb 卡片，三态共用） ================= */
@@ -475,6 +585,8 @@ YJ.raceRows = (function () {
       var label = e.th;
       if (o.nameToggle && e.k === "horse") {   /* 出走马列头 = 马名语言切换按钮（比赛记录页专属交互） */
         label = nameToggleHTML(e.th.replace(/\s*⇄\s*$/, ""), o.nameTip, "");
+      } else if (o.marksToggle && e.k === "race") {   /* 赛事列头 = 条件标签显隐按钮（默认关） */
+        label = marksToggleHTML(e.th, o.marksTip, "");
       } else {
         label = esc(label);
       }
@@ -506,6 +618,7 @@ YJ.raceRows = (function () {
       /* §164 共用分组 + §165 mb 全字段：分组行不再看视图 hide（hide 只作用于 PC 表）——
        * 回落 COL 是唯一通道（distMerged 等并入键、以及 embed 隐藏的 天候/頭数/着差/単勝 都走这里） */
       if (byKey[k]) return byKey[k];
+      if (OFF_COLS.indexOf(k) >= 0) return null;   /* 下线列不走 COL 回落（否则 mb 卡片会把它显示回来） */
       var c = COL[k];
       if (!c) return null;
       return (byKey[k] = { k: k, def: c, thm: "", mbLabel: c.mbLabel ? T(c.mbLabel) : "", mbItem: c.mbItem, mbTop: c.mbTop });
@@ -569,6 +682,7 @@ YJ.raceRows = (function () {
     raceNameText: raceNameText, venueR: venueR, surfaceShort: surfaceShort,
     weight: weight, weightOf: weightOf, horseLink: horseLink,
     nameToggleHTML: nameToggleHTML,
+    marksToggleHTML: marksToggleHTML, marksOn: marksOn, setMarks: setMarks,
     cols: cols, raceMeasure: raceMeasure,
     theadHTML: theadHTML, rowHTML: rowHTML, mbCardHTML: mbCardHTML, mbListHTML: mbListHTML,
     embedTableHTML: embedTableHTML,
