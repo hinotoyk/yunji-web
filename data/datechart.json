@@ -1,15 +1,15 @@
 {
  "meta": {
-  "generated_at": "2026-12-08T03:02:13",
+  "generated_at": "2026-12-10T10:43:19",
   "source": "basic.json + races/*.json",
   "stats": {
-   "runs": 990,
+   "runs": 991,
    "horses": 193,
    "wins": 118,
    "trophy_wins": 5,
    "prize_total": 1837538000,
    "first_date": "2025-06-15",
-   "last_date": "2026-12-06"
+   "last_date": "2026-12-09"
   }
  },
  "runs": [
@@ -34662,6 +34662,41 @@
    "dz": "-6",
    "jk": "西村淳也",
    "tr": "矢作芳人"
+  },
+  {
+   "d": "2026-12-09",
+   "id": 130,
+   "h": "Grand Warrior(JPN)",
+   "hc": "大武士",
+   "sx": "セ",
+   "ya": "3",
+   "rid": "",
+   "r": "Claimng",
+   "g": "",
+   "v": "タンパベイダウンズ",
+   "R": "2",
+   "hs": "",
+   "dist": 1710,
+   "s": "ダ",
+   "p": 4,
+   "pr": 0,
+   "vt": "海外",
+   "bk": "Fast",
+   "tn": "曇",
+   "wk": "",
+   "ub": "",
+   "ki": "118lb",
+   "nk": "",
+   "tm": "",
+   "ts": 6,
+   "cs": "",
+   "od": "",
+   "ag": "",
+   "ms": "",
+   "bw": "",
+   "dz": "",
+   "jk": "M Rojas",
+   "tr": "M A Ferraro"
   }
  ]
 }
