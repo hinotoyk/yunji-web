@@ -26191,3 +26191,13 @@
 {"ts": "2026-12-11 06:36:02", "script": "fetch_day.py", "host": "nar.netkeiba.com", "path": "/race/result.html", "status": "200", "dur_s": 0.26, "retries": 1, "note": ""}
 {"ts": "2026-12-11 06:36:06", "script": "fetch_day.py", "host": "nar.netkeiba.com", "path": "/race/result.html", "status": "200", "dur_s": 0.29, "retries": 1, "note": ""}
 {"ts": "2026-12-11 06:36:09", "script": "fetch_day.py", "host": "nar.netkeiba.com", "path": "/race/result.html", "status": "200", "dur_s": 0.21, "retries": 1, "note": ""}
+{"ts": "2026-12-11 11:26:26", "script": "build_registry.py", "host": "www.jbis.or.jp", "path": "/horse/0001237042/sire/progeny/", "status": "200", "dur_s": 7.88, "retries": 1, "note": ""}
+{"ts": "2026-12-11 11:26:31", "script": "build_registry.py", "host": "www.jbis.or.jp", "path": "/horse/0001237042/sire/progeny/", "status": "200", "dur_s": 3.73, "retries": 1, "note": ""}
+{"ts": "2026-12-11 11:26:41", "script": "build_registry.py", "host": "www.jbis.or.jp", "path": "/horse/0001237042/sire/progeny/", "status": "200", "dur_s": 9.36, "retries": 1, "note": ""}
+{"ts": "2026-12-11 11:26:46", "script": "build_registry.py", "host": "www.jbis.or.jp", "path": "/horse/0001237042/sire/progeny/", "status": "200", "dur_s": 3.83, "retries": 1, "note": ""}
+{"ts": "2026-12-11 11:27:42", "script": "fetch_nk_id.py", "host": "db.netkeiba.com", "path": "", "status": "BREAKER", "dur_s": 0, "retries": 0, "note": "连续 3 次被拒（403 / 空响应 400 / CDN 404）→ 本次运行熔断"}
+{"ts": "2026-12-11 11:27:42", "script": "fetch_studbook.py", "host": "www.studbook.jp", "path": "", "status": "BREAKER", "dur_s": 0, "retries": 0, "note": "连续 3 次被拒（403 / 空响应 400 / CDN 404）→ 本次运行熔断"}
+{"ts": "2026-12-11 11:28:32", "script": "fetch_nk_id.py", "host": "db.netkeiba.com", "path": "/horse/list.html", "status": "ERR", "dur_s": 105.47, "retries": 4, "note": "403 Client Error: Forbidden for url: https://db.netkeiba.com/horse/list.html?sir"}
+{"ts": "2026-12-11 11:28:32", "script": "fetch_studbook.py", "host": "www.studbook.jp", "path": "/users/ja/SearchBameiList", "status": "ERR", "dur_s": 105.85, "retries": 4, "note": "403 Client Error: Forbidden for url: https://www.studbook.jp/users/ja/SearchBame"}
+{"ts": "2026-12-11 11:29:28", "script": "fetch_detail.py", "host": "db.netkeiba.com", "path": "", "status": "BREAKER", "dur_s": 0, "retries": 0, "note": "连续 3 次被拒（403 / 空响应 400 / CDN 404）→ 本次运行熔断"}
+{"ts": "2026-12-11 11:30:18", "script": "fetch_detail.py", "host": "db.netkeiba.com", "path": "/horse/2023106068/", "status": "ERR", "dur_s": 105.44, "retries": 4, "note": "403 Client Error: Forbidden for url: https://db.netkeiba.com/horse/2023106068/"}
