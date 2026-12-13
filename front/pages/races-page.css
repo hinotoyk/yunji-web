@@ -151,6 +151,11 @@ table.yj-lib.fs125 .yj-grade{font-size:11.5px}
 table.yj-lib.fs135 .yj-grade{font-size:12.5px;padding:2px 8px}
 table.yj-lib.fs145 .yj-grade{font-size:13px;padding:2px 8px}
 table.yj-lib.fs155 .yj-grade{font-size:13.5px;padding:2px 9px}
+/* 枠番/馬番 合并块随档位放大（底色/圆角沿用 theme.css 的 .yj-wk*，这里只改盒子与字号） */
+table.yj-lib.fs125 .yj-wk{min-width:24px;height:22px;font-size:13px}
+table.yj-lib.fs135 .yj-wk{min-width:26px;height:23px;font-size:14px}
+table.yj-lib.fs145 .yj-wk{min-width:28px;height:24px;font-size:14.5px}
+table.yj-lib.fs155 .yj-wk{min-width:30px;height:26px;font-size:15.5px}
 
 /* ===== §158 行交互升级（全站统一语义：.yj-lib 出走表/跨马表共用） =====
  * 行 hover 淡底 + 着顺/人气徽章随行 hover 轻微放大（呼吸感，不动布局）

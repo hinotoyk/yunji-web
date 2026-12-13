@@ -304,24 +304,40 @@ setTimeout(function () {
     ok(t.includes('f-tag">2人気') && !t.includes('f-tag">1人気'), "删除后筛选条只剩 2人気（整体重建路径同步刷新）");
   }
 
-  console.log("[C3] 性齢列（§78/§78.1）+ 動画列（§185）：lib 23 列 性齢 紧随出走马、動画 末位；embed 也展示");
+  console.log("[C3] 性齢列（§78/§78.1）+ 動画列（§185）：lib 22 列 性齢 紧随出走马、動画 末位；embed 也展示");
   {
     const keys = global.YJ.raceRows.cols("lib").map(c => c.k);
-    ok(keys.length === 23 && keys[0] === "horse" && keys[1] === "sexage",
-      "lib 列集 23 列，性齢 紧随出走马（列序随基准）");
-    ok(keys[22] === "video", "動画（视频回放）列在末位（§185，stub 无 YJ.video → 空单元格不崩）");
+    ok(keys.length === 22 && keys[0] === "horse" && keys[1] === "sexage",
+      "lib 列集 22 列，性齢 紧随出走马（列序随基准）");
+    ok(keys[21] === "video", "動画（视频回放）列在末位（§185，stub 无 YJ.video → 空单元格不崩）");
+    /* 2026-12-13 用户定稿：枠番+馬番 在 PC 表合并为一列（JRA 枠色块 + 馬番，悬停看详情） */
+    ok(keys.indexOf("wakuban") >= 0 && keys.indexOf("waku") < 0 && keys.indexOf("umaban") < 0,
+      "lib: 枠番/馬番 已合并为单列 wakuban（原两列不再出现）");
     const eCols = global.YJ.raceRows.cols("embed");
-    ok(eCols.length === 18 && eCols[0].k === "sexage",
-      "embed 无馬名上下文 18 列、性齢 首列（datechart 传 horse → 19 列；§159 枠番/馬番 解禁 + §78.1 性齢紧随着順 + §185 動画）");
+    ok(eCols.length === 17 && eCols[0].k === "sexage",
+      "embed 无馬名上下文 17 列、性齢 首列（datechart 传 horse → 18 列；§159 枠番/馬番 解禁 + §78.1 性齢紧随着順 + §185 動画）");
     const en0 = global.LIB.entries.find(en => String(en.r["性"] || "").trim() && String(en.r["年齢"] || "").trim());
     ok(!!en0 && global.YJ.raceRows.rowLibHTML(en0).includes(">" + en0.r["性"] + en0.r["年齢"] + "</td>"),
       "lib 行 性齢 单元格 = " + (en0 ? en0.r["性"] + en0.r["年齢"] : "(无样本)"));
     ok(!!en0 && global.YJ.raceRows.rowEmbedHTML(en0.r).includes(">" + en0.r["性"] + en0.r["年齢"] + "</td>"),
       "embed 行 性齢 单元格 = " + (en0 ? en0.r["性"] + en0.r["年齢"] : "(无样本)"));
     ok(global.YJ.raceRows.libTheadHTML({}).includes(">性齢<"), "lib 表头含 性齢（stub i18n 键即文案）");
+    /* 合并块：色块类 + 「枠番/馬番」悬停详情；色块取 1..8 的枠色，无枠番回退中性块 */
+    {
+      const enW = global.LIB.entries.find(en => en.r["枠番"] != null && en.r["枠番"] !== "" && en.r["馬番"] != null);
+      ok(!!enW && /class="yj-wk yj-wk[1-8]"/.test(global.YJ.raceRows.rowLibHTML(enW)) &&
+        global.YJ.raceRows.rowLibHTML(enW).includes('data-tip="枠番：' + enW.r["枠番"] + "　馬番：" + enW.r["馬番"] + '"'),
+        "lib 合并块 = 枠色块 + 馬番，悬停详情「枠番：x 馬番：y」（样本 枠" +
+        (enW ? enW.r["枠番"] + "/馬" + enW.r["馬番"] : "无") + "）");
+      const enNoW = global.LIB.entries.find(en => (en.r["枠番"] == null || en.r["枠番"] === "") && en.r["馬番"] != null);
+      ok(!enNoW || global.YJ.raceRows.rowLibHTML(enNoW).includes("yj-wk yj-wk0"),
+        "无枠番（海外/未確定）→ 中性灰块 yj-wk0，不崩");
+    }
     const mbLib = global.YJ.raceRows.rowLibMbHTML(en0);
     ok(mbLib.includes("yj-mb-sexage") && mbLib.includes(">" + en0.r["性"] + en0.r["年齢"] + "</span>"),
       "lib mb 卡片顶部 马名槽后带 性齢 槽");
+    ok(mbLib.includes("<i>枠番：</i>") && mbLib.includes("<i>馬番：</i>"),
+      "lib mb 卡片 枠番/馬番 仍分开两项（合并不作用于 mb 卡片）");
     ok(global.YJ.raceRows.rowEmbedMbHTML(en0.r).includes("yj-mb-sexage"),
       "embed mb 卡片含 性齢 槽（§78.1 两视图一致）");
   }

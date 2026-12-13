@@ -186,6 +186,25 @@ YJ.raceRows = (function () {
     return w;
   }
 
+  /* ---- 枠番 / 馬番 合并块（PC 表专用式样 · 2026-12-13 用户定稿）----
+   * 背景 = JRA 官方枠色、数字 = 馬番；悬停出「枠番 / 馬番」浮层（样式 = theme.css .yj-wk*）。
+   * 为什么合并：两列各只有 1~2 个数字，占掉两条 18px 列；合成一个色块后搜一眼就能读「第几枠的第几号」，
+   * 信息一点没少（枠番靠色 + 悬停文本双通道，色盲用户也能读全）。
+   * ★ 色值与 racing-calendar embed 的马号色带 / share.js::WAKU 同源（数据语义色，写死）；
+   *   WAKU_CLS 必须是**字面量表**（不能拼 "yj-wk"+n）—— 拼出来的类名 Tailwind content 扫不到会被裁。 */
+  var WAKU_CLS = {
+    "1": "yj-wk1", "2": "yj-wk2", "3": "yj-wk3", "4": "yj-wk4",
+    "5": "yj-wk5", "6": "yj-wk6", "7": "yj-wk7", "8": "yj-wk8"
+  };
+  function wakubanCell(r) {
+    var u = num(r && r.馬番);
+    var w = String((r && r.枠番) == null ? "" : r.枠番).trim();
+    if (!u && !w) return "";
+    var cls = "yj-wk " + (WAKU_CLS[w] || "yj-wk0");   /* 无枠番（海外/未確定）→ 中性灰块 */
+    var tip = (w ? T("枠番") + "：" + w + "　" : "") + (u ? T("馬番") + "：" + u : "");
+    return '<span class="' + cls + '" data-tip="' + esc(tip) + '">' + (u || w) + '</span>';
+  }
+
   /* ---- 场地+R 组合文案：阪神9R / 京都5R / 东京1R ---- */
   function venueR(r) {
     var s = (r && r.場名) || "";
@@ -387,6 +406,14 @@ YJ.raceRows = (function () {
       mbItem: function (r, en, o, lb) { return mbi(lb, num(r.馬番)); },
       min: function (ctx) { return ctx.fmt("18"); }
     },
+    wakuban: {   /* 枠番+馬番 合并列（PC 表，2026-12-13 用户定稿）：由视图的 merge 把 waku/umaban 合成这一列，
+                 * 位置取 枠番 的基准位置。**mb 卡片不走这一列**（BASE_LINES 仍列 waku/umaban，
+                 * 由 COL 回落分开渲染）—— 用户明确「mb 端不用改」。 */
+      th: "枠/马番", cls: TC, clsLib: TCL, mbLabel: "枠番/马番",
+      pc: function (r) { return wakubanCell(r); },
+      mbItem: function (r, en, o, lb) { return mbi(lb, wakubanCell(r), { raw: true }); },   /* 仅兜底：正常不会被 mb 取到 */
+      min: function (ctx) { return Math.max(ctx.fmt("18"), 26) + 10; }   /* 色块 22 + 左右 padding 8 + 余量 */
+    },
     tosu: {
       th: "頭数", cls: TC, clsLib: TCL, mbLabel: "頭数",
       pc: function (r) { return num(r.頭数); },
@@ -493,6 +520,7 @@ YJ.raceRows = (function () {
    *   内嵌表（profile 下段）与日期统计明细 = 基准的**子集**：只通过 `hide` 清单隐藏字段，
    *   列序恒随基准（各视图**不再各写一份列清单**）→ 加列 / 调序 / 改列只改基准，各视图自动跟随。
    *   lib   = 基准全量（23 列 = 基准 24 − 已下线的 着差；§78 增 性齢、§101 上り 紧随着順、2026-12 增 馬身）
+   *           2026-12-13：枠番+馬番 合并为 1 列（WAKU_MERGE）→ PC 实际 22 列，mb 卡片仍分开显示
    *   embed = 隐藏 天候/頭数/着差/賠率 → 18 列（§159 全站统一：profile 内嵌 / datechart 明细都展示
    *     枠番/馬番——datechart.json 短键产物已同步补 wk/ub 字段；
    *     opts.horse 时含馬名，否则 17 列、
@@ -520,12 +548,17 @@ YJ.raceRows = (function () {
    * 只是不通向 PC 表与 mb 卡片 —— 想恢复删掉这一项即可（不是删列）。 */
   var OFF_COLS = ["chakusa"];
 
+  /* 枠番+馬番 → 单列合并块（2026-12-13 用户定稿）：两个 PC 视图都挂；想只保留一列，
+   * 把该视图的 merge 去掉即可（mb 卡片本来就不受影响）。 */
+  var WAKU_MERGE = { from: ["waku", "umaban"], k: "wakuban" };
+
   var VIEWS = {
     embed: {
       thCls: "px-1 py-2 text-center text-[11.5px] font-semibold whitespace-nowrap tracking-[.5px]",
       hide: ["tenki", "tosu", "chakusa", "odds", "margin"],   /* §159 枠番/馬番 解禁（profile 内嵌/datechart 明细统一展示）
                                                               * 2026-12：馬身 只进比赛记录页主表（lib），内嵌/明细保持 18 列不变 */
       onlyIfHorse: ["horse"],              /* 无馬名上下文（profile 下段单马）时整列不出现 */
+      merge: WAKU_MERGE,                   /* 枠番+馬番 → 合并块（2026-12-13 用户定稿，PC 表统一） */
       th: {}, mbLabel: {},
       /* §164/§165：mb 卡片与 lib 同一基准分组且全字段展示（hide 仅作用于本视图 PC 表格） */
       mbLines: BASE_LINES
@@ -533,22 +566,31 @@ YJ.raceRows = (function () {
     lib: {
       thCls: "px-[2px] py-2 text-center text-[10px] font-semibold whitespace-nowrap tracking-[.5px]",
       hide: [], onlyIfHorse: [],
+      merge: WAKU_MERGE,
       th: { horse: "出走马 ⇄", bw: "体重", odds: "赔率" },
       mbLabel: { bw: "体重", odds: "赔率" },
       mbLines: BASE_LINES
     }
   };
   /* 解析视图 → 已就绪的列项数组：基准列序 − hide 清单（− 无馬名上下文时的馬名列）。
-   * 表头/标签覆盖来自视图；列本身的行为/量宽来自 COL（字段口径单一出处）。 */
+   * 表头/标签覆盖来自视图；列本身的行为/量宽来自 COL（字段口径单一出处）。
+   * merge（可选）= { from:[列键…], k:合并列键 }：组内首列的位置换成合并列，其余列跳过；
+   *   **只作用于 PC 表** —— mb 分组行仍按 BASE_LINES 里的原列键走 COL 回落（分开显示）。 */
   function cols(viewName, o) {
     var V = VIEWS[viewName];
     if (!V) throw new Error("race-rows: 未知视图 " + viewName);
     o = opt(o);
     var out = [];
-    BASE_COLS.forEach(function (k) {
-      if (V.hide.indexOf(k) >= 0) return;
+    BASE_COLS.forEach(function (k0) {
+      var k = k0;
+      if (V.merge) {
+        var mi = V.merge.from.indexOf(k0);
+        if (mi > 0) return;                  /* 组内后续列：已被合并列吃掉 */
+        if (mi === 0) k = V.merge.k;         /* 组首列：原位换成合并列 */
+      }
+      if (V.hide.indexOf(k0) >= 0) return;
       if (OFF_COLS.indexOf(k) >= 0) return;
-      if (V.onlyIfHorse.indexOf(k) >= 0 && !hasHorse(null, o)) return;
+      if (V.onlyIfHorse.indexOf(k0) >= 0 && !hasHorse(null, o)) return;
       var c = COL[k];
       if (!c) throw new Error("race-rows: 未知列 " + k);
       var th = V.th[k] != null ? V.th[k] : (c.thSuffix ? T(c.th) + c.thSuffix : T(c.th));

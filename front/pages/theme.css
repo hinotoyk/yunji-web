@@ -203,6 +203,25 @@
   .yj-nkm2{background:#CCDFFD}
   .yj-nkm3{background:#ECC6A2}
   .yj-nkm1,.yj-nkm2,.yj-nkm3{color:#171717;font-weight:600;border-radius:4px;padding:1px 5px}
+  /* ---------- 枠番/馬番 合并块（PC 表 · 2026-12-13 用户定稿） ----------
+   * 底色 = JRA 官方枠色、数字 = 馬番（两列合成一格，见 race-rows.js 的 wakubanCell / WAKU_MERGE）；
+   * 悬停出「枠番 / 馬番」浮层（与 .yj-pv 同款写法，色盲用户也能读到枠番）。
+   * 色值 = 数据语义色（与 racing-calendar embed 的马号色带 / share.js::WAKU 同源），改色两处同步。
+   * 类名在 race-rows.js 里是**字面量表**（WAKU_CLS）→ content 扫得到，放 @layer 内不会被裁。 */
+  .yj-wk{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 4px;border-radius:4px;font-size:12.5px;font-weight:700;line-height:1;letter-spacing:0}
+  .yj-wk1{background:#fff;color:#0a0a0a;box-shadow:inset 0 0 0 1px #c9ccd1}   /* 白枠：浅底必须补一圈描边才看得出是色块 */
+  .yj-wk2{background:#26262a;color:#fff}
+  .yj-wk3{background:#d0342c;color:#fff}
+  .yj-wk4{background:#2b62b0;color:#fff}
+  .yj-wk5{background:#f2c500;color:#4a3b00}
+  .yj-wk6{background:#1e7d46;color:#fff}
+  .yj-wk7{background:#e8791e;color:#fff}
+  .yj-wk8{background:#ef8bab;color:#8c2748}
+  .yj-wk0{background:#f1f2f4;color:#5c6268}   /* 无枠番（海外 / 未確定）→ 中性灰块 */
+  .yj-wk[data-tip]{position:relative;cursor:default}
+  .yj-wk[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;font-size:11px;font-weight:400;line-height:1.5;padding:4px 8px;border-radius:6px;white-space:nowrap;z-index:30;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+  .yj-wk[data-tip]:hover::before{content:"";position:absolute;top:calc(100% + 1px);left:50%;transform:translateX(-50%);border:5px solid transparent;border-bottom-color:#1f2937;z-index:30}
+
   /* mb 软分行卡片（≤768px，JS 渲染时用）：标题一行 + 分组行，无横线分隔 */
   .yj-mb.dnf{opacity:.5}
   .yj-mb-top{display:flex;align-items:center;gap:8px;padding:10px 12px 3px}
