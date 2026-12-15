@@ -49,7 +49,7 @@
   function render() {
     var box = document.createElement("div");
     box.id = "yj-cap-gate";
-    box.className = "fixed inset-0 z-[9999] flex items-center justify-center bg-background p-4";
+    box.className = "fixed inset-0 z-9999 flex items-center justify-center bg-background p-4";
     box.innerHTML =
       '<div class="w-full max-w-sm rounded-xl border border-border bg-card p-5 shadow-xl">' +
         '<div class="mb-1 text-[15px] font-semibold">本站未启用 · ' + U.esc(label) + "</div>" +

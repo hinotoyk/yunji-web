@@ -22,7 +22,7 @@ YJ.lightbox = (function () {
   var X = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
   /* 玻璃圆钮（与相册浮层同款语言：黑玻璃 + 细白描边） */
-  var btnCls = 'flex h-11 w-11 items-center justify-center rounded-full bg-black/35 text-white/90 ring-1 ring-white/25 shadow-lg backdrop-blur-md transition-all duration-200 hover:scale-110 hover:bg-black/55 hover:text-white active:scale-95 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70';
+  var btnCls = 'flex h-11 w-11 items-center justify-center rounded-full bg-black/35 text-white/90 ring-1 ring-white/25 shadow-lg backdrop-blur-md transition-all duration-200 hover:scale-110 hover:bg-black/55 hover:text-white active:scale-95 cursor-pointer select-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/70';
 
   function layer(front) {
     return '<img alt="" aria-hidden="' + (front ? "false" : "true") + '" decoding="async" class="lb-img absolute inset-0 m-auto max-h-[92vh] max-w-[94vw] object-contain select-none ' +
@@ -82,7 +82,7 @@ YJ.lightbox = (function () {
     document.body.style.overflow = "hidden";
 
     ov = document.createElement("div");
-    ov.className = "lb-overlay fixed inset-0 z-[300] flex items-center justify-center bg-black/85 p-4 max-md:p-2";
+    ov.className = "lb-overlay fixed inset-0 z-300 flex items-center justify-center bg-black/85 p-4 max-md:p-2";
     ov.setAttribute("role", "dialog");
     ov.setAttribute("aria-label", "照片查看器（左右方向键切换，Esc 关闭）");
     ov.innerHTML =
@@ -91,7 +91,7 @@ YJ.lightbox = (function () {
       (photos.length > 1
         ? '<button type="button" aria-label="上一张" class="lb-nav lb-prev absolute top-1/2 left-3 z-10 -translate-y-1/2 ' + btnCls + '">' + CHEV(180) + '</button>' +
           '<button type="button" aria-label="下一张" class="lb-nav lb-next absolute top-1/2 right-3 z-10 -translate-y-1/2 ' + btnCls + '">' + CHEV(0) + '</button>' +
-          '<div class="lb-count absolute top-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-black/40 px-3 py-1 text-[12px] font-semibold tabular-nums text-white/85 ring-1 ring-white/15 backdrop-blur-sm">' + (idx + 1) + ' / ' + photos.length + '</div>'
+          '<div class="lb-count absolute top-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-black/40 px-3 py-1 text-[12px] font-semibold tabular-nums text-white/85 ring-1 ring-white/15 backdrop-blur-xs">' + (idx + 1) + ' / ' + photos.length + '</div>'
         : "");
     imgs = [ov.querySelector(".lb-img"), ov.querySelectorAll(".lb-img")[1]];
     front = 0;                       /* §156 修复：close() 只清 imgs 不清 front——上次开着切换过（flip 后 front=1）

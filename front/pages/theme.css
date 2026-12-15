@@ -1,26 +1,2086 @@
 /* ============================================================
  * 正式前端主题（Vite + Tailwind）
  * 方案 F 青绿 × shadcn Neutral 底色（仅亮色）
- * 本文件是 Tailwind 输入：@tailwind 指令 + 字体 + 基础组件类
+ * 本文件是 Tailwind v4 输入：@import "tailwindcss" + @theme 主题 token + 基础组件类
  * 所有页面 <link rel="stylesheet" href="theme.css"> 共享编译产物
  * ============================================================ */
 
 /* 字体必须置于所有规则之前。
    noto-sc.css = 构建期生成物（front/scripts/gen-font.mjs → 1 条 @font-face 指向按需全量子集），勿手改；
    旧 101 片 Google 导出物已退役（tests/font-cand/ANALYSIS.md 方案 b，2026-09-20 定稿） */
-@import url('../assets/fonts/noto-sc.css');
+@import url('../assets/fonts/noto-sc.css') layer(base);
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
 
-/* ---------- 字体（定稿：思源黑体默认 + Geist 拉丁回退） ---------- */
-@font-face{
-  font-family:'Geist';
-  src:url('../assets/fonts/geist-latin.woff2') format('woff2');
-  font-weight:100 900;
-  font-style:normal;
-  font-display:swap;
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --spacing-section: 48px;
+  --spacing-card: 24px;
+  --spacing-row: 12px;
+  --spacing-tight: 8px;
+
+  --color-background: #ffffff;
+  --color-foreground: #0a0a0a;
+  --color-card: #ffffff;
+  --color-card-foreground: #0a0a0a;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #0a0a0a;
+  --color-primary: #0aa7a0;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #f5f5f5;
+  --color-secondary-foreground: #171717;
+  --color-muted: #f5f5f5;
+  --color-muted-foreground: #737373;
+  --color-accent: #e6f6f5;
+  --color-accent-foreground: #0b6b64;
+  --color-destructive: #ef4444;
+  --color-destructive-foreground: #fafafa;
+  --color-border: #e5e5e5;
+  --color-input: #e5e5e5;
+  --color-ring: #0aa7a0;
+  --color-chart1: #0aa7a0;
+  --color-chart2: #0f8fd6;
+  --color-chart3: #e8742a;
+  --color-chart4: #5b9bd5;
+  --color-chart5: #7cc8c5;
+
+  --font-sans:
+    'Noto Sans SC', 'Noto Sans CJK SC', Geist, 'PingFang SC', 'Microsoft YaHei',
+    sans-serif;
+
+  --radius: 0.5rem;
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+@utility card {
+  /* ★ 暗色模式待办（2026-10-30 UI 审查 §2）：上方 @custom-variant dark 已按 .dark 类挂策略，
+   * 但深色 token 尚未定义。将来接入时，本文件里所有**写死 hex 的组件**都要补 dark 变体，
+   * 清单：.card / .seg / .yj-ov-*（渐变描边+径向雾，需整体重做）/ .yj-no1-3 / .yj-nkm1-3 /
+   * .yj-tm--*（200 浅底 + 900 深字要反向）/ .yj-g1-g3 / .yj-ed-* / .nav-item::before。
+   * 走 @apply token 的类（如 .yj-ed-in、.yj-stb）只需换 token 值，不必逐类改。 */
+  @apply rounded-[10px] border border-border bg-card text-card-foreground;
+}
+
+@utility sec-title {
+  @apply mt-7 mb-3 flex items-center gap-2.5 text-[14px] font-bold uppercase tracking-[1px] text-secondary-foreground;
+  &::before {
+    content: '';
+    width: 4px;
+    height: 16px;
+    border-radius: 2px;
+    background: hsl(177 88.7% 34.7%);
+    flex: none;
+  }
+}
+
+@utility page-title {
+  /* 页头标题（每页顶部「青绿条 + 大写标题」）：色条由 ::before 承担，页内不再放 <span>。
+   * 组件只含 6 页共享的不变式（排版 + 色条，与原 <span class="h-4 w-1 flex-none rounded bg-primary"> 逐像素等值）；
+   * 间距差异（内容页 mb-7 / profile 页头 padding）留在各页 utility，不进组件 */
+  @apply flex items-center gap-2.5 text-[14px] font-bold uppercase tracking-[1px] text-secondary-foreground;
+  &::before {
+    content: '';
+    @apply h-4 w-1 flex-none rounded bg-primary;
+  }
+}
+
+@utility hint-empty {
+  @apply py-[60px] px-5 text-center text-[13.5px] text-muted-foreground;
+}
+
+@utility hint-empty--sm {
+  /* 空态紧凑变体（stats / leaderboard 卡内空态）：原两页各自重定义 .hint-empty 为 26px，
+   * 与 theme.css 的 60px 版并存导致同站两种空态间距（2026-10-30 UI 审查 §30 收口）。 */
+  @apply py-[26px] px-2.5 text-center text-[13px] text-muted-foreground;
+}
+
+@utility yj-kpis {
+  /* ---------- KPI 条（stats / datechart / leaderboard 三页共用）----------
+   * 2026-10-30 UI 审查 §29 收口：三页原各自定义 .st-kpi/.dc-kpi/.lb-kpi，实测 padding/
+   * 分隔线/字号/颜色逐项相同（padding:2px 18px、border-left:#ececec、k 11px、v 20px、hi #0aa7a0）
+   * —— 属 §48 第 5 条「≥3 处使用」的收口门槛内，合并为本组件。
+   * 用法：<div class="yj-kpis"><div class="yj-kpi"><span class="k">…</span><span class="v">…</span></div>…</div>
+   * 图标（奖杯等）由调用处自带 <i class="…">，不进组件。 */
+  display: flex;
+  flex-wrap: wrap;
+}
+
+@utility yj-kpi {
+  padding: 2px 18px;
+  border-left: 1px solid #ececec;
+  &:first-child {
+    padding-left: 2px;
+    border-left: 0;
+  }
+  & .k {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: #8a8a8a;
+    white-space: nowrap;
+  }
+  & .v {
+    margin-top: 2px;
+    font-size: 20px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #171717;
+    white-space: nowrap;
+  }
+  & .v.hi {
+    color: #0aa7a0;
+  }
+  & .v.dim {
+    color: #a1a1aa;
+  }
+  @media (max-width: 768px) {
+    padding: 2px 12px;
+    & .v {
+      font-size: 16px;
+    }
+  }
+}
+
+@utility k {
+  .yj-kpi & {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: #8a8a8a;
+    white-space: nowrap;
+  }
+}
+
+@utility v {
+  .yj-kpi & {
+    margin-top: 2px;
+    font-size: 20px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #171717;
+    white-space: nowrap;
+  }
+  .yj-kpi &.hi {
+    color: #0aa7a0;
+  }
+  .yj-kpi &.dim {
+    color: #a1a1aa;
+  }
+  @media (max-width: 768px) {
+    .yj-kpi & {
+      font-size: 16px;
+    }
+  }
+}
+
+@utility hi {
+  .yj-kpi &.v {
+    color: #0aa7a0;
+  }
+}
+
+@utility dim {
+  .yj-kpi &.v {
+    color: #a1a1aa;
+  }
+}
+
+@utility nav-item {
+  /* ---------- 外壳侧栏导航项：当前页指示器 ----------
+   * 2026-10-30 UI 审查 §4：原选中态是「整条实心 primary 底 + 白字」，在 220px 侧栏里
+   * 面积过大、与未选中项（灰字）之间缺少层次过渡。改为「浅青底 + 左侧 3px 竖条 + 深青字」，
+   * 底色/字色由 index.html 的 data-[on=true]:bg-accent / text-accent-foreground 承担，
+   * 本组件只负责那条竖条（伪元素，不占布局）。 */
+  position: relative;
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 3px;
+    height: 18px;
+    border-radius: 0 2px 2px 0;
+    transform: translateY(-50%) scaleY(0);
+    background: #0aa7a0;
+    transition: transform 0.16s ease;
+  }
+  &[data-on='true']::before {
+    transform: translateY(-50%) scaleY(1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::before {
+      transition: none;
+    }
+  }
+}
+
+@utility seg {
+  /* 分段控件（stats 场地/口径切换 + datechart 单位切换；原两页各持一份本地 CSS，2026-xx 收口统一）：
+   * 规范值取 32px 高（= Tailwind h-8 标准控件高，与页内相邻按钮对齐）；原 stats 30px 版归齐于此。 */
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+  background: #fff;
+  & button {
+    height: 32px;
+    padding: 0 15px;
+    border: 0;
+    border-right: 1px solid #ececec;
+    background: #fff;
+    font-size: 13px;
+    color: #52525b;
+    cursor: pointer;
+    transition:
+      background 0.15s,
+      color 0.15s;
+    white-space: nowrap;
+  }
+  & button:last-child {
+    border-right: 0;
+  }
+  & button:not([data-on='true']):hover {
+    background: #f5f5f5;
+  }
+  & button[data-on='true'] {
+    background: #0aa7a0;
+    color: #fff;
+    font-weight: 600;
+  }
+}
+
+@utility yj-ov-outer {
+  /* ---------- 数据概览色带（profile.html「通算成績+三率+三赏金」；候选定稿 tests/ov5/s9.html 晨雾光晕） ----------
+   * 皮肤只此一处：渐变描边(.yj-ov-outer) + 径向雾/分格线(.yj-ov-band 系) + mb 堆叠。
+   * 结构类名字面量全在 profile.html 的 JS 串里（content 可扫到，@layer 不裁剪）。 */
+  border-radius: 17px;
+  padding: 1px;
+  background: linear-gradient(
+    100deg,
+    #0aa7a0 0%,
+    #6fcac4 35%,
+    #d9efed 70%,
+    #eef7f6 100%
+  );
+}
+
+@utility yj-ov-band {
+  border-radius: 16px;
+  background:
+    radial-gradient(
+      420px 200px at 6% 0%,
+      #e7f6f4 0%,
+      rgba(231, 246, 244, 0) 62%
+    ),
+    radial-gradient(
+      520px 260px at 100% 100%,
+      #d8f0ed 0%,
+      rgba(216, 240, 237, 0) 55%
+    ),
+    #fff;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 21px 0 21px 28px;
+  color: #173330;
+  @media (max-width: 767px) {
+    padding: 16px 18px;
+    gap: 14px 0;
+  }
+}
+
+@utility yj-ov-lab {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #5f8a86;
+  white-space: nowrap;
+  display: block;
+  margin-bottom: 9px;
+  @media (max-width: 767px) {
+    flex: 0 0 100%;
+  }
+}
+
+@utility yj-ov-k {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #5f8a86;
+  white-space: nowrap;
+  .yj-ov-rate & {
+    display: block;
+    margin-bottom: 9px;
+  }
+  .yj-ov-m & {
+    display: block;
+    margin-bottom: 9px;
+    color: #0b5f5b;
+    opacity: 0.72;
+    letter-spacing: 1.6px;
+  }
+  .yj-ov-prizes--4 .yj-ov-m & {
+    letter-spacing: 0.8px;
+  }
+  .yj-ov-wins & {
+    flex: none;
+  }
+  @media (max-width: 767px) {
+    .yj-ov-m & {
+      margin-bottom: 0;
+    }
+    .yj-ov-wins & {
+      flex: 0 0 100%;
+    }
+  }
+}
+
+@utility yj-ov-rec {
+  padding-right: 24px;
+  border-right: 1px solid rgba(10, 167, 160, 0.22);
+  @media (max-width: 767px) {
+    width: 100%;
+    border-right: none;
+    padding-right: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 10px;
+  }
+}
+
+@utility yj-ov-big {
+  display: block;
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 1;
+  color: #0b5f5b;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  @media (max-width: 767px) {
+    font-size: 28px;
+  }
+}
+
+@utility yj-ov-br {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  color: rgba(11, 95, 91, 0.55);
+  font-variant-numeric: tabular-nums;
+  @media (max-width: 767px) {
+    margin-top: 0;
+  }
+}
+
+@utility yj-ov-rate {
+  padding: 0 18px;
+  border-right: 1px solid rgba(10, 167, 160, 0.22);
+  text-align: center;
+  & .yj-ov-k {
+    display: block;
+    margin-bottom: 9px;
+  }
+  & b {
+    display: block;
+    min-width: 2.7em;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: #173330;
+  }
+  @media (max-width: 767px) {
+    flex: 1;
+    padding: 0 10px;
+    text-align: left;
+    border-right: none;
+    & b {
+      font-size: 18px;
+      min-width: 0;
+    }
+  }
+}
+
+@utility yj-ov-hi {
+  & b {
+    color: #0aa7a0;
+  }
+}
+
+@utility yj-ov-prizes {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  padding: 0 28px 0 6px;
+  @media (max-width: 767px) {
+    flex: 0 0 100%;
+    width: 100%;
+    flex-direction: column;
+    padding: 4px 0 0;
+    border-top: 1px solid rgba(10, 167, 160, 0.22);
+  }
+}
+
+@utility yj-ov-m {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0 2px 22px;
+  border-left: 1px solid rgba(10, 167, 160, 0.22);
+  text-align: center;
+  &:first-child {
+    border-left: none;
+  }
+  & .yj-ov-k {
+    display: block;
+    margin-bottom: 9px;
+    color: #0b5f5b;
+    opacity: 0.72;
+    letter-spacing: 1.6px;
+  }
+  & b {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: #0b5f5b;
+  }
+  & b em {
+    font-style: normal;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: rgba(11, 95, 91, 0.55);
+    margin-left: 3px;
+  }
+  .yj-ov-prizes--4 & {
+    flex: 1 1 120px;
+  }
+  .yj-ov-prizes--4 & b {
+    font-size: 24px;
+  }
+  .yj-ov-prizes--4 & .yj-ov-k {
+    letter-spacing: 0.8px;
+  }
+  .yj-ov-prizes--4 & {
+    padding-left: 12px;
+  }
+  @media (max-width: 767px) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 9px 0;
+    border-left: none;
+    text-align: left;
+    & + & {
+      border-top: 1px solid rgba(10, 167, 160, 0.14);
+    }
+    & .yj-ov-k {
+      margin-bottom: 0;
+    }
+    /* sub 细注（収得副行 / 总赏金明细）独占第二行：mb 端 .yj-ov-m 横排 + sub flex:0 0 100% 换行，
+       不然会挤成 k|b|sub 三段散布（2026-10-31 总赏金上格时顺手修正） */
+    & .yj-ov-sub {
+      flex: 0 0 100%;
+      order: 3;
+      margin-top: 1px;
+    }
+    /* 四格变体在 mb 纵排里 flex-basis 要还原 auto：120px 的行向 basis 会变成每行最小高（撑出大空行） */
+    .yj-ov-prizes--4 & {
+      flex-basis: auto;
+    }
+    & b {
+      font-size: 20px;
+    }
+    /* --4 的 24px（PC 与三率同级）特异性更高会盖过上一行；mb 端回到 20px 紧凑行 */
+    .yj-ov-prizes--4 & b {
+      font-size: 20px;
+    }
+  }
+}
+
+@utility yj-ov-dim {
+  color: rgba(11, 95, 91, 0.26) !important;
+}
+
+@utility yj-ov-sub {
+  margin-top: 3px;
+  font-size: 10.5px;
+  color: rgba(11, 95, 91, 0.5);
+  white-space: nowrap;
+  @media (max-width: 767px) {
+    /* sub 细注（収得副行 / 总赏金明细）独占第二行：mb 端 .yj-ov-m 横排 + sub flex:0 0 100% 换行，
+       不然会挤成 k|b|sub 三段散布（2026-10-31 总赏金上格时顺手修正） */
+    .yj-ov-m & {
+      flex: 0 0 100%;
+      order: 3;
+      margin-top: 1px;
+    }
+  }
+}
+
+@utility yj-ov-prizes--4 {
+  /* 四格均分变体（2026-10-31 方案B定稿）：赏金组加「总赏金」后 4 格并列。
+   * 容器 flex-wrap：右栏宽（≥~1250px 视口）1×4，中等宽度自动折 2×2，窄屏不重叠
+   * （profile 右栏 = 视口-450 左右；候选对比见 tests/prize-band-variants.html）。
+   * 数值 24px = 与三率 .yj-ov-rate b 同级（二轮 20px 被用户否掉：比 42.9% 还小、主次颠倒） */
+  flex-wrap: wrap;
+  row-gap: 6px;
+  & .yj-ov-m {
+    flex: 1 1 120px;
+  }
+  & .yj-ov-m b {
+    font-size: 24px;
+  }
+  & .yj-ov-m .yj-ov-k {
+    letter-spacing: 0.8px;
+  }
+  padding-right: 16px;
+  & .yj-ov-m {
+    padding-left: 12px;
+  }
+  @media (max-width: 767px) {
+    /* 四格变体在 mb 纵排里 flex-basis 要还原 auto：120px 的行向 basis 会变成每行最小高（撑出大空行） */
+    & .yj-ov-m {
+      flex-basis: auto;
+    }
+    /* --4 的 24px（PC 与三率同级）特异性更高会盖过上一行；mb 端回到 20px 紧凑行 */
+    & .yj-ov-m b {
+      font-size: 20px;
+    }
+  }
+}
+
+@utility yj-ov-wins {
+  /* 主胜鞍：概览色带第二行（全宽脚注行）——在「通算成绩 / 三率 / 三赏金」之后另起一行，细分隔线隔开。
+   * 空数组时整行不渲染（由 profile.html 决定是否输出），所以这里只负责有内容时的排布；
+   * 条目 = 年份 + 赛名 + 等级徽章（徽章复用 race-rows.js 的 .yj-grade）。 */
+  flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 7px 20px;
+  margin-top: 16px;
+  padding: 13px 28px 0 0;
+  border-top: 1px solid rgba(10, 167, 160, 0.22);
+  & .yj-ov-k {
+    flex: none;
+  }
+  & .yj-grade {
+    margin-left: 6px;
+    padding: 1px 6px;
+    font-size: 10.5px;
+  }
+  @media (max-width: 767px) {
+    margin-top: 12px;
+    padding: 11px 0 0;
+    gap: 6px 14px;
+    & .yj-ov-k {
+      flex: 0 0 100%;
+    }
+  }
+}
+
+@utility yj-ov-win {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+@utility yj-ov-win-y {
+  /* 年份用实色 #0b5f5b（原 rgba(11,95,91,.5) 在半透明浅底上对照不足、看着发灰）；
+   * 同一赛事多次获胜时这里是「2021·2022」合并年份，字重保持 600 不加粗，仍让赛名（#173330）当主角 */
+  margin-right: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: #0b5f5b;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility yj-ov-win-n {
+  font-size: 13px;
+  font-weight: 600;
+  color: #173330;
+  @media (max-width: 767px) {
+    font-size: 12.5px;
+  }
+}
+
+@utility yj-grade {
+  .yj-ov-wins & {
+    margin-left: 6px;
+    padding: 1px 6px;
+    font-size: 10.5px;
+  }
+
+  /* ---------- 比赛记录徽章与 mb 卡片（races.html / datechart.html 明细共用；单一出处） ----------
+   * 与 front/public/race-rows.js 配套：共享模块产出这些类名的标记，样式定义只此一处。
+   * 任何一页要改徽章/卡片观感，改这里即两页同步（timeline.html 另有 22px 小号徽章，
+   * 其页内 \3c style> 在 theme.css 之后，按级联覆盖，不受影响）。 */
+  /* 等级徽章：JBIS 实心胶囊 + 白字；★ 类名全小写，与 G 表取值一一对应
+   * （配色 .yj-g* 在 @layer 之外，见文件下方说明） */
+  display: inline-block;
+  margin-left: 6px;
+  border-radius: 100px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #fff;
+  vertical-align: 1px;
+}
+
+@utility yj-ov-bar {
+  /* §158 着顺构成条：1着/2着/3着/着外 分段横条（宽度 ∝ 匹数，flex-grow 铺排；
+   * 段色 = 全站数据语义色 bg-primary/bg-chart2/bg-chart3/bg-neutral-300，类名在 profile.html）。
+   * 段内 title 即悬停说明；入场 scaleX 生长动画（keyframes 在 @layer 外） */
+  display: flex;
+  overflow: hidden;
+  border-radius: 99px;
+  margin-top: 10px;
+  width: 150px;
+  height: 6px;
+  background: #f5f5f5;
+  & i {
+    display: block;
+    height: 100%;
+    transform-origin: left center;
+    animation: yjBarIn 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+    transition: filter 0.15s ease;
+  }
+  &:hover i {
+    filter: brightness(1.06);
+  }
+  @media (max-width: 767px) {
+    /* §158 构成条 mb：从大字下方定宽条改为通栏细条 */
+    width: 100%;
+  }
+}
+
+@utility yj-no {
+  /* 着顺徽章：仅 1/2/3 有颜色+边框（无字重/阴影/光晕） */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  font-size: 13px;
+}
+
+@utility yj-no1 {
+  background-color: #ffef7f;
+  border-color: #e2cc38;
+  color: #000;
+}
+
+@utility yj-no2 {
+  background-color: #cbdeff;
+  border-color: #87aee6;
+  color: #000;
+}
+
+@utility yj-no3 {
+  background-color: #efc79f;
+  border-color: #dca167;
+  color: #000;
+}
+
+@utility yj-nk1 {
+  /* 人气徽章（PC）：与着顺徽章完全同款（yj-no 底座 + 同色浅底彩边黑字） */
+  background-color: #ffef7f;
+  border-color: #e2cc38;
+  color: #000;
+}
+
+@utility yj-nk2 {
+  background-color: #cbdeff;
+  border-color: #87aee6;
+  color: #000;
+}
+
+@utility yj-nk3 {
+  background-color: #efc79f;
+  border-color: #dca167;
+  color: #000;
+}
+
+@utility yj-nkm1 {
+  /* 人气（mb 纯数字版）：1/2/3 浅色做底 + 深色数字，4+ 纯数字
+   * ★ 同源色板：JS 侧单一出处 = race-rows.js 的 PLACE_BG（datechart 进板数 / stats 着别分布条同源），改色两处同步 */
+  background: #feed88;
+  color: #171717;
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+@utility yj-nkm2 {
+  background: #ccdffd;
+  color: #171717;
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+@utility yj-nkm3 {
+  background: #ecc6a2;
+  color: #171717;
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+@utility yj-wk {
+  /* ---------- 枠番/馬番 合并块（PC 表 · 2026-12-13 用户定稿） ----------
+   * 底色 = JRA 官方枠色、数字 = 馬番（两列合成一格，见 race-rows.js 的 wakubanCell / WAKU_MERGE）；
+   * 悬停出「枠番 / 馬番」浮层（与 .yj-pv 同款写法，色盲用户也能读到枠番）。
+   * 色值 = 数据语义色（与 racing-calendar embed 的马号色带 / share.js::WAKU 同源），改色两处同步。
+   * 类名在 race-rows.js 里是**字面量表**（WAKU_CLS）→ content 扫得到，放 @layer 内不会被裁。 */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0; /* 无枠番（海外 / 未確定）→ 中性灰块 */
+  &[data-tip] {
+    position: relative;
+    cursor: default;
+  }
+  &[data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1f2937;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.5;
+    padding: 4px 8px;
+    border-radius: 6px;
+    white-space: nowrap;
+    z-index: 30;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  }
+  &[data-tip]:hover::before {
+    content: '';
+    position: absolute;
+    top: calc(100% + 1px);
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-bottom-color: #1f2937;
+    z-index: 30;
+  }
+}
+
+@utility yj-wk1 {
+  background: #fff;
+  color: #0a0a0a;
+  box-shadow: inset 0 0 0 1px #c9ccd1;
+}
+
+@utility yj-wk2 {
+  /* 白枠：浅底必须补一圈描边才看得出是色块 */
+  background: #26262a;
+  color: #fff;
+}
+
+@utility yj-wk3 {
+  background: #d0342c;
+  color: #fff;
+}
+
+@utility yj-wk4 {
+  background: #2b62b0;
+  color: #fff;
+}
+
+@utility yj-wk5 {
+  background: #f2c500;
+  color: #4a3b00;
+}
+
+@utility yj-wk6 {
+  background: #1e7d46;
+  color: #fff;
+}
+
+@utility yj-wk7 {
+  background: #e8791e;
+  color: #fff;
+}
+
+@utility yj-wk8 {
+  background: #ef8bab;
+  color: #8c2748;
+}
+
+@utility yj-wk0 {
+  background: #f1f2f4;
+  color: #5c6268;
+}
+
+@utility yj-mb {
+  /* mb 软分行卡片（≤768px，JS 渲染时用）：标题一行 + 分组行，无横线分隔 */
+  &.dnf {
+    opacity: 0.5;
+  }
+}
+
+@utility dnf {
+  /* mb 软分行卡片（≤768px，JS 渲染时用）：标题一行 + 分组行，无横线分隔 */
+  &.yj-mb {
+    opacity: 0.5;
+  }
+}
+
+@utility yj-mb-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 3px;
+}
+
+@utility yj-mb-date {
+  font-size: 11.5px;
+  color: #8a9096;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@utility yj-mb-race {
+  font-size: 13px;
+  font-weight: 600;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@utility yj-mb-sexage {
+  /* 性齢槽（§78）：馬名槽后的元信息，观感与日期槽同档（小号灰）；flex:none 不跟名称槽抢宽、长马名省略号挤不到它 */
+  flex: none;
+  font-size: 11.5px;
+  color: #8a9096;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@utility yj-mb-place {
+  flex: none;
+}
+
+@utility yj-mb-line {
+  /* 分组行（§167.1 用户改稿）：维持原自然流式排布（space-between 机械撑满已否决），
+   * 仅把字段左右间隔加大（12→20px），弱化拥挤感即可 */
+  display: block;
+  padding: 1px 12px;
+  font-size: 12px;
+  color: #3a4149;
+  line-height: 1.8;
+  &:last-child {
+    padding-bottom: 11px;
+  }
+}
+
+@utility yj-mb-item {
+  white-space: nowrap;
+  margin-right: 20px;
+  &:last-child {
+    margin-right: 0;
+  }
+  & i {
+    font-style: normal;
+    font-size: 10.5px;
+    color: #9aa0a6;
+  }
+  & b {
+    font-weight: 500;
+  }
+  & .yj-race {
+    font-weight: 600;
+  }
+  & .tm {
+    color: #0aa7a0;
+    font-weight: 700;
+    font-size: 12.5px;
+  }
+  & .diff {
+    color: #b0b5bb;
+  }
+}
+
+@utility yj-race {
+  .yj-mb-item & {
+    font-weight: 600;
+  }
+}
+
+@utility tm {
+  .yj-mb-item & {
+    color: #0aa7a0;
+    font-weight: 700;
+    font-size: 12.5px;
+  }
+}
+
+@utility diff {
+  .yj-mb-item & {
+    color: #b0b5bb;
+  }
+}
+
+@utility yj-mb-dist {
+  & b {
+    font-weight: 600;
+  }
+}
+
+@utility hjump {
+  /* 马名跳转（跨马列表 → 基本信息页） */
+  color: #0b6b64;
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1px dashed rgba(10, 167, 160, 0.4);
+  &:hover {
+    color: #0aa7a0;
+    border-bottom-color: #0aa7a0;
+  }
+}
+
+@utility yj-rlink {
+  /* 赛事名跳转（比赛记录表 → netkeiba 结果页，§80）：用户点名「不需要任何提醒的样式」→
+   * 继承色/无下划线/无 hover 变化，观感与普通文本一致（仅光标可感知可点） */
+  /* 赛事名可点击提醒（§158 用户定稿）：浅灰虚线下划线暗示「有链接」，hover 加深；
+   * 观感仍近文本、不抢行，新标签页打开（race-rows.js raceLink 输出） */
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-style: dashed;
+  text-decoration-color: #d4d4d4;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  &:hover {
+    text-decoration-color: #a3a3a3;
+  }
+}
+
+@utility yj-pv {
+  /* 速览徽章（2026-12-01 用户定稿）：SP 结果页当天先落的记录，db 收录后整条替换（race-rows.js previewBadge）。
+   * 刻意比等级徽章轻一档（虚线描边、无实心底色），不和重赏徽章抢注意力；tooltip 复用 .yj-name-toggle 写法 */
+  display: inline-block;
+  margin-left: 6px;
+  border-radius: 100px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #0a8f88;
+  border: 1px dashed #7fd6d1;
+  background: #eefbfa;
+  vertical-align: 1px;
+  white-space: nowrap;
+  &[data-tip] {
+    position: relative;
+  }
+  &[data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1f2937;
+    color: #fff;
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    white-space: nowrap;
+    z-index: 30;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+    font-weight: 400;
+  }
+  &[data-tip]:hover::before {
+    content: '';
+    position: absolute;
+    top: calc(100% + 1px);
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-bottom-color: #1f2937;
+    z-index: 30;
+  }
+}
+
+@utility yj-name-toggle {
+  /* 马名语言切换（日文名/英文名 ⇄ 港译名/自译名）：比赛记录页（跨马主表列头 / mb 汇总行）与
+   * 日期统计明细（列出马名列头 / 明细标题行）共用同一控件 —— 样式单一出处 = 此处；
+   * 带 data-tip 时自绘悬停浮层（与 races.html 的 .filter-chip[data-tip] 同款观感） */
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  letter-spacing: inherit;
+  &:hover {
+    color: #0aa7a0;
+  }
+  & .yj-name-ico {
+    font-size: 12px;
+    opacity: 0.55;
+    transition: transform 0.18s;
+  }
+  &:hover .yj-name-ico {
+    opacity: 1;
+    transform: rotate(180deg);
+  }
+  &[data-tip] {
+    position: relative;
+  }
+  &[data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1f2937;
+    color: #fff;
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    white-space: nowrap;
+    z-index: 30;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+    font-weight: 400;
+  }
+  &[data-tip]:hover::before {
+    content: '';
+    position: absolute;
+    top: calc(100% + 1px);
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-bottom-color: #1f2937;
+    z-index: 30;
+  }
+}
+
+@utility yj-name-ico {
+  .yj-name-toggle & {
+    font-size: 12px;
+    opacity: 0.55;
+    transition: transform 0.18s;
+  }
+  .yj-name-toggle:hover & {
+    opacity: 1;
+    transform: rotate(180deg);
+  }
+}
+
+@utility yj-marks-toggle {
+  /* 赛事列「条件标签」开关（2026-12）：与 .yj-name-toggle 同观感（同样从列头/汇总行触发），
+   * 差异在状态表达——关=灰（默认不展示），开=主色青 + 价签图标不透明。
+   * 只改图标/颜色，不改文案：状态靠 is-on 类与 aria-pressed 表达，避免两套文字。
+   * 提示文案含「当前已显示/已隐藏」，比 name-toggle 长 → 允许换行并限宽。 */
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  letter-spacing: inherit;
+  opacity: 0.62;
+  vertical-align: middle;
+  &:hover {
+    color: #0aa7a0;
+    opacity: 1;
+  }
+  &.is-on {
+    color: #0aa7a0;
+    opacity: 1;
+  }
+  & .yj-marks-ico {
+    width: 11px;
+    height: 11px;
+    opacity: 0.75;
+    transition: opacity 0.18s;
+  }
+  &.is-on .yj-marks-ico {
+    opacity: 1;
+  }
+  &[data-tip] {
+    position: relative;
+  }
+  &[data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 240px;
+    white-space: normal;
+    text-align: left;
+    background: #1f2937;
+    color: #fff;
+    font-size: 11px;
+    line-height: 1.6;
+    padding: 6px 9px;
+    border-radius: 6px;
+    z-index: 30;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+    font-weight: 400;
+  }
+  &[data-tip]:hover::before {
+    content: '';
+    position: absolute;
+    top: calc(100% + 1px);
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+    border-bottom-color: #1f2937;
+    z-index: 30;
+  }
+}
+
+@utility is-on {
+  &.yj-marks-toggle {
+    color: #0aa7a0;
+    opacity: 1;
+  }
+  &.yj-marks-toggle .yj-marks-ico {
+    opacity: 1;
+  }
+  &.yj-vm-tab {
+    @apply border-primary bg-primary/10 text-primary;
+  }
+}
+
+@utility yj-marks-ico {
+  .yj-marks-toggle & {
+    width: 11px;
+    height: 11px;
+    opacity: 0.75;
+    transition: opacity 0.18s;
+  }
+  .yj-marks-toggle.is-on & {
+    opacity: 1;
+  }
+}
+
+@utility yj-mk {
+  /* 条件記号 chip（2026-12 · 出走资格/交流/限定/负重方式）：值存日文原值，显示中文短名（i18n.e），
+   * 悬停给完整释义（i18n.tip）—— `让磅`/`别定`/`特指` 这类译名光看字面不懂，必须有说明。
+   * 类名字面量 = race-rows.js 的 MK_CLS 表（content 扫得到，@layer 内不被裁）。
+   * 配色遵循全站数据语义色：開放=chart-2 青（中性信息）、交流=chart-3 橙（地方交流）、
+   * 限定/負磅=中性灰；红是「未完走」专用，此处不用。释义文案长（40~60 字）→ 允许换行并限宽。 */
+  display: inline-block;
+  margin-left: 4px;
+  border-radius: 4px;
+  padding: 0 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.55;
+  border: 1px solid;
+  white-space: nowrap;
+  vertical-align: 1px;
+  &[data-tip] {
+    position: relative;
+  }
+  &[data-tip]:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    transform: none;
+    width: max-content;
+    max-width: 250px;
+    white-space: normal;
+    text-align: left;
+    background: #1f2937;
+    color: #fff;
+    font-size: 11px;
+    line-height: 1.6;
+    padding: 6px 9px;
+    border-radius: 6px;
+    z-index: 30;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+    font-weight: 400;
+  }
+  &[data-tip]:hover::before {
+    content: '';
+    position: absolute;
+    top: calc(100% + 1px);
+    left: 8px;
+    border: 5px solid transparent;
+    border-bottom-color: #1f2937;
+    z-index: 30;
+  }
+}
+
+@utility yj-mk-open {
+  color: #0a8f88;
+  border-color: #b6e5e2;
+  background: #effbfa;
+}
+
+@utility yj-mk-exch {
+  color: #b3720c;
+  border-color: #f2d19a;
+  background: #fdf7ec;
+}
+
+@utility yj-mk-limit {
+  color: #6b7280;
+  border-color: #e5e7eb;
+  background: #f7f8f9;
+}
+
+@utility yj-mk-carry {
+  color: #4b5563;
+  border-color: #d8dce0;
+  background: #f4f5f7;
+}
+
+@utility yj-vid {
+  /* ---------- 视频回放（§185 / §186 / §187；产出 = race-rows.js video 列 + yj-video.js + 编辑台 editor-table.js） ----------
+   * 配色 = B 站品牌粉 #FB7299 及其浅阶（指定品牌色块，例外于「不写死 hex」约定，单一出处 = 此处，
+   * 同 PLACE_BG 先例）；图标内描边色由 yj-video.js 的内联 SVG 持有（同族色，改色两处同步）。
+   * §186.1 用户定稿：按钮只显示图标（不写「回放」二字）、遮罩完全透明、浮层挂顶层文档整页居中。
+   * 字幕二态（§187.1 定稿）：subtitle=true → 右上**小胶囊「字」**（9px，非圆形大角标），false 无角标；多源右下角数字角标。 */
+  /* §187：页面内不再放编辑入口（编辑统一在编辑台批量编辑）→ 单元格就是一个图标按钮 */
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 25px;
+  padding: 0;
+  border: 1px solid #f4c0d1;
+  background: #fbeaf0;
+  border-radius: 7px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    transform 0.1s;
+  &:hover {
+    background: #f8dfe8;
+    border-color: #ed93b1;
+  }
+  &:active {
+    transform: translateY(1px);
+  }
+  & svg {
+    display: block;
+    flex: none;
+  }
+}
+
+@utility yj-vid--other {
+  border-color: #c9dcf0;
+  background: #e6f1fb;
+  &:hover {
+    background: #dceaf8;
+    border-color: #a9cdec;
+  }
+}
+
+@utility yj-vid-sub {
+  /* §187.1 字幕角标定稿（用户选候选 A 的胶囊形，CC → 小号「字」）：圆角矩形胶囊，不是圆点；
+   * 字必须小（9px / 400，与多源数字角标同字号），只做「有/无」二态提示，不抢主图标。 */
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  min-width: 16px;
+  height: 12px;
+  border-radius: 4px;
+  background: #d4537e;
+  color: #fff;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 12px;
+  text-align: center;
+  padding: 0 2px;
+}
+
+@utility yj-vid-n {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  min-width: 13px;
+  height: 13px;
+  border-radius: 7px;
+  background: #fff;
+  border: 1px solid #f4c0d1;
+  color: #993556;
+  font-size: 9px;
+  font-style: normal;
+  line-height: 12px;
+  text-align: center;
+  padding: 0 2px;
+}
+
+@utility yj-vm-mask {
+  /* 播放浮层（yj-video.js 播放 / editor-table.js 视频源编辑共用骨架）：挂 window.top.document → 整页居中；
+   * 遮罩完全透明（用户定稿），只靠弹窗自身阴影/描边分层；点空白 / Esc / × 关闭。 */
+  @apply fixed inset-0 z-300 flex items-center justify-center bg-transparent p-4 max-md:p-2;
+}
+
+@utility yj-vm {
+  @apply flex max-h-[94vh] w-[min(880px,96vw)] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl ring-1 ring-black/5;
+}
+
+@utility yj-vm-head {
+  @apply flex items-center gap-3 border-b border-border px-4 py-3;
+}
+
+@utility yj-vm-title {
+  @apply min-w-0 flex-1 truncate text-[13.5px] font-semibold;
+}
+
+@utility yj-vm-sub {
+  @apply ml-2 text-[11px] font-normal text-muted-foreground;
+}
+
+@utility yj-vm-x {
+  @apply flex h-7 w-7 flex-none items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground;
+}
+
+@utility yj-vm-tabs {
+  @apply flex flex-wrap gap-1.5 border-b border-border px-4 py-2;
+}
+
+@utility yj-vm-tab {
+  @apply rounded-md border border-border px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted;
+  &.is-on {
+    @apply border-primary bg-primary/10 text-primary;
+  }
+}
+
+@utility yj-vm-frame {
+  @apply aspect-video w-full bg-black;
+  & iframe {
+    @apply h-full w-full border-0;
+  }
+}
+
+@utility yj-vm-ext {
+  @apply flex flex-col items-center justify-center gap-3 bg-muted text-muted-foreground;
+}
+
+@utility yj-vm-open {
+  @apply rounded-md bg-primary px-3 py-1.5 text-[12px] font-semibold text-primary-foreground hover:opacity-90;
+}
+
+@utility yj-vm-foot {
+  @apply flex flex-wrap items-center gap-2 border-t border-border px-4 py-2.5 text-[11.5px] text-muted-foreground;
+}
+
+@utility yj-vm-chip {
+  @apply rounded px-1.5 py-0.5 text-[11px] bg-muted;
+}
+
+@utility yj-vm-chip--sub {
+  @apply bg-[#f4c0d1] text-[#993556];
+}
+
+@utility yj-vm-cfg {
+  @apply inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground;
+}
+
+@utility yj-vm-link {
+  @apply ml-auto font-semibold text-primary hover:underline;
+}
+
+@utility yj-ve {
+  /* 手工配置弹窗（§186）：一场 N 个源，逐行填 URL/标题/分P/字幕 */
+  @apply w-[min(680px,96vw)];
+}
+
+@utility yj-ve-body {
+  @apply max-h-[64vh] overflow-y-auto px-4 py-3;
+}
+
+@utility yj-ve-tip {
+  @apply mb-3 rounded-md bg-muted/70 px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground;
+  & code {
+    @apply rounded bg-card px-1 py-0.5 text-[11px] text-foreground;
+  }
+}
+
+@utility yj-ve-rows {
+  @apply flex flex-col gap-2.5;
+}
+
+@utility yj-ve-row {
+  @apply rounded-lg border border-border p-3;
+}
+
+@utility yj-ve-row-hd {
+  @apply mb-2 flex items-center gap-2;
+}
+
+@utility yj-ve-no {
+  @apply text-[12px] font-semibold;
+}
+
+@utility yj-ve-tag {
+  @apply rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary;
+}
+
+@utility yj-ve-tag--auto {
+  @apply bg-muted text-muted-foreground;
+}
+
+@utility yj-ve-del {
+  @apply ml-auto flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive;
+}
+
+@utility yj-ve-f {
+  @apply mb-2 flex items-center gap-2 text-[11px] text-muted-foreground;
+  & > span {
+    @apply w-8 flex-none;
+  }
+  & input {
+    @apply min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-[12px] text-foreground outline-hidden focus:border-primary;
+  }
+}
+
+@utility yj-ve-f--sm {
+  @apply mb-0;
+  & input {
+    @apply w-16 flex-none;
+  }
+}
+
+@utility yj-ve-minor {
+  @apply flex items-center gap-6;
+}
+
+@utility yj-ve-check {
+  @apply flex items-center gap-1.5 text-[11.5px] text-muted-foreground;
+}
+
+@utility yj-ve-add {
+  @apply mt-3 inline-flex items-center gap-1 rounded-md border border-dashed border-border px-3 py-1.5 text-[11.5px] text-muted-foreground hover:border-primary hover:text-primary;
+}
+
+@utility yj-ve-foot {
+  @apply items-center;
+}
+
+@utility yj-ve-btn {
+  @apply rounded-md border border-border px-3 py-1.5 text-[11.5px] font-medium text-foreground hover:bg-muted;
+}
+
+@utility yj-ve-btn--primary {
+  @apply border-primary bg-primary text-primary-foreground hover:bg-primary/90;
+}
+
+@utility yj-ve-btn--ghost {
+  @apply border-transparent text-muted-foreground;
+}
+
+@utility yj-ve-spacer {
+  @apply flex-1;
+}
+
+@utility yj-vtoast {
+  @apply fixed left-1/2 top-6 z-400 -translate-x-1/2 rounded-lg bg-foreground px-4 py-2 text-[12px] font-medium text-background shadow-lg;
+}
+
+@utility yj-ed-mk {
+  /* ---------- 编辑台（只有 pages/edit.html + edit-timeline.html + public/editor.js 用）----------
+   * 2026-10 v3「工作台」改版（docs/DESIGN.md §87）：参考成熟编辑菜单的分组语言——
+   * 页首「编辑」分段导航（✎ 基本信息 / ⌇ 航迹线）、状态沉默化（沉默 = 与官方一致，不亮牌）、
+   * 中文标签为主 + 日文字段名降为次级。配色只用既有 token：primary 青绿 / chart3 橙（待保存）/
+   * accent 浅青（已保存）/ muted / destructive，不新增 hex。
+   * 每个类名都以完整字面量出现在 pages 下的 html 或 public/editor.js（tailwind content 已覆盖），
+   * 故放 @layer 不会被裁剪。 */
+  @apply grid h-[22px] w-[22px] flex-none place-items-center rounded-md bg-primary text-[11.5px] font-bold text-primary-foreground;
+}
+
+@utility yj-ed-lbl {
+  @apply text-[10.5px] font-semibold text-muted-foreground;
+}
+
+@utility yj-ed-nav {
+  /* 页首「编辑」分段导航（.yj-ed-tabs/.yj-ed-tab）：2026-10-25 用户定稿撤下——编辑台导航
+     统一收进外壳侧栏「编辑」组（front/index.html #editNav），类随之删除，勿复活。 */
+
+  /* 报头「上一匹 / 下一匹」 */
+  @apply h-7 w-7 flex-none rounded-md border border-input bg-card text-[15px] leading-none text-muted-foreground transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40;
+}
+
+@utility yj-ed-state {
+  /* 状态胶囊：只在「已保存 / 待保存」亮牌；沉默 = 与官方一致（v3 定稿：与官方一致不显徽章） */
+  @apply flex-none rounded-full bg-muted px-2 py-[2px] text-[10.5px] font-semibold text-muted-foreground;
+}
+
+@utility yj-ed-state--pin {
+  @apply bg-accent text-accent-foreground;
+}
+
+@utility yj-ed-state--dry {
+  @apply bg-chart3/15 text-chart3;
+}
+
+@utility yj-ed-struck {
+  /* 已存人工值行「官方值对照」的划线（officialHTML：表示「已被人工值替代」） */
+  @apply text-muted-foreground line-through decoration-muted-foreground/60 decoration-1;
+}
+
+@utility yj-ed-in {
+  /* 控件：文本 / 下拉 / 备注（§150 统一 34px；v3 曾 38px semibold → 36px medium → 34px） */
+  @apply h-[34px] w-full min-w-0 rounded-lg border border-input bg-card px-2.5 text-[13.5px] font-medium text-foreground;
+  &:focus {
+    @apply border-primary outline-hidden ring-2 ring-primary/15;
+  }
+  .yj-ed-cell--dry & {
+    @apply border-chart3/60;
+  }
+  .yj-ed-cell--pin & {
+    @apply border-primary/40 bg-accent/20;
+  }
+}
+
+@utility yj-ed-sel {
+  /* §151 下拉统一：select 一律 appearance-none + 自绘箭头（与文本输入同框同高；弹层仍是原生的，
+   * 但开合前的外观三页一致）。箭头色 = muted-foreground 同档灰。 */
+  @apply h-[34px] min-w-0 appearance-none rounded-lg border border-input bg-card px-2.5 pr-8 text-[13.5px] font-normal text-foreground;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.6rem center;
+  background-size: 13px;
+  &:focus {
+    @apply border-primary outline-hidden ring-2 ring-primary/15;
+  }
+  &:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+}
+
+@utility yj-ed-sugpanel {
+  /* §151 datalist 替身：f.list 字段（馬主/調教師/抹消_去向場所）的自定义建议浮层。
+   * 原生 datalist 弹层跟随系统主题（深色系统下突兀）且无法定制 → 收敛为这张受控卡。
+   * fixed 定位挂 body（台账 overflow-hidden 会裁内嵌面板），宽 = 触发输入框。 */
+  @apply fixed z-70 max-h-[248px] overflow-y-auto rounded-lg border border-border bg-card p-1 shadow-lg;
+  & button {
+    @apply block w-full cursor-pointer truncate rounded-md px-2 py-1.5 text-left text-[12.5px] text-foreground hover:bg-accent;
+  }
+  & button[data-sugon] {
+    @apply bg-accent;
+  }
+  & .yj-ed-sugempty {
+    @apply px-2 py-1.5 text-[12px] text-muted-foreground;
+  }
+}
+
+@utility yj-ed-sugempty {
+  .yj-ed-sugpanel & {
+    @apply px-2 py-1.5 text-[12px] text-muted-foreground;
+  }
+}
+
+@utility yj-ed-op {
+  /* 小按钮（保存条 / 图片区 / 时间线区同一套） */
+  @apply inline-flex h-7 flex-none items-center rounded-md border border-input bg-card px-2.5 text-[11.5px] font-medium text-secondary-foreground transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40;
+}
+
+@utility yj-ed-op--primary {
+  @apply border-primary bg-primary text-primary-foreground hover:text-primary-foreground hover:opacity-90;
+}
+
+@utility yj-ed-op--danger {
+  @apply border-destructive/40 bg-card text-destructive hover:border-destructive/60 hover:bg-destructive/10 hover:text-destructive;
+}
+
+@utility yj-ed-op--ghost {
+  @apply border-dashed text-muted-foreground;
+}
+
+@utility yj-ed-entry {
+  /* 抽屉条目 / 变更摘要 */
+  @apply relative border-b border-dashed border-border px-4 py-2.5 last:border-b-0 hover:bg-muted/40 max-md:px-3;
+}
+
+@utility yj-ed-kv {
+  @apply mr-1 inline-block rounded bg-muted px-1.5 py-px text-[11px] text-secondary-foreground;
+}
+
+@utility yj-ed-diff {
+  @apply flex items-baseline gap-1.5 text-[11.5px] leading-normal;
+}
+
+@utility yj-ed-sec {
+  /* 分段折叠（?tab= 直达兼容；v3 壳不再用可视折叠头，机制保留） */
+  @apply scroll-mt-2;
+  &[data-open='false'] > .yj-ed-secbody {
+    @apply hidden;
+  }
+}
+
+@utility yj-ed-sechead {
+  @apply w-full cursor-pointer select-none text-left;
+}
+
+@utility yj-ed-secbody {
+  .yj-ed-sec[data-open='false'] > & {
+    @apply hidden;
+  }
+}
+
+@utility yj-ed-groups {
+  /* §150 表单改版（docs/DESIGN.md §150）：分组 + 两列网格。
+   * 字段 = 竖排 cell（标签行内联状态胶囊 + 「恢复官方值」小钮），组头青绿小标；
+   * 状态着色下沉到控件描边（已保存浅青 · 待保存橙），沉默 = 官方一致无装饰。
+   * 行标签 §94 定稿维持：只留中文名（日文字段键身份由 SCHEMA 承担，界面不再双写）。 */
+  @apply flex flex-col gap-4;
+}
+
+@utility yj-ed-ghead {
+  @apply mb-1.5 flex items-center gap-1.5 text-[10.5px] font-bold tracking-[1px] text-primary;
+  &::before {
+    content: '';
+    @apply h-[11px] w-[3px] flex-none rounded-full bg-primary;
+  }
+}
+
+@utility yj-ed-grid2 {
+  @apply grid grid-cols-2 gap-x-3 gap-y-2.5 max-md:grid-cols-1;
+}
+
+@utility yj-ed-cell {
+  @apply min-w-0;
+}
+
+@utility yj-ed-cell--full {
+  grid-column: 1 / -1;
+}
+
+@utility yj-ed-cell-k {
+  @apply mb-1 flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-muted-foreground;
+}
+
+@utility yj-ed-cell--dry {
+  & .yj-ed-in {
+    @apply border-chart3/60;
+  }
+}
+
+@utility yj-ed-cell--pin {
+  & .yj-ed-in {
+    @apply border-primary/40 bg-accent/20;
+  }
+}
+
+@utility yj-ed-row-orig {
+  @apply min-w-0 text-[11px] leading-[1.4] text-muted-foreground;
+}
+
+@utility yj-ed-vbadge {
+  /* 值位徽章（現役/牡/牝… 枚举只读形态，配色由调用处补既有 token） */
+  @apply inline-flex flex-none items-center rounded-full px-2 py-[2px] text-[11.5px] font-semibold leading-normal;
+}
+
+@utility yj-stb-chain {
+  /* JRA 登录状态箭头链徽章（2026-10 去向调查 · 用户定稿）：渲染单一出处 = public/yj-util.js statusChain
+   * （profile 行内 + 编辑台预览共用）。落库规则：只有确认去向才写库 → 有去向徽章必是确认済，一律实线；
+   * 类名在 yj-util.js 里有字面量 → content 扫得到，可安全放进 @layer。取色全用既有 token。 */
+  @apply inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-1 align-middle;
+}
+
+@utility yj-stb {
+  /* 11px + px-[5px]：档案页三列布局的值区仅 ~88px（1280 视口实测）。
+   * flex-wrap：窄列装不下「正文+小字」时小字折进框内第二行；宽屏仍单行 */
+  @apply inline-flex max-w-full flex-wrap items-center gap-x-[3px] rounded-full bg-white px-[5px] py-[2px] text-[11px] font-semibold leading-[1.6];
+}
+
+@utility yj-stb-t {
+  @apply whitespace-nowrap;
+}
+
+@utility yj-stb-d {
+  /* 正文不断行；窄列装不下时折行的是小字 */
+  @apply ml-[2px] text-[9.5px] font-medium opacity-80;
+}
+
+@utility yj-stb-arr {
+  @apply select-none text-[11px] font-light text-muted-foreground/50;
+}
+
+@utility yj-stb--live {
+  @apply bg-accent text-accent-foreground;
+}
+
+@utility yj-stb--erased {
+  /* 现役：沿用 profile 现状青绿实心 */
+  @apply bg-muted font-medium text-muted-foreground;
+}
+
+@utility yj-stb--local {
+  /* 抹消：沿用现状灰 */
+  @apply border-[1.5px] border-chart2 text-chart2;
+}
+
+@utility yj-stb--breed {
+  @apply border-[1.5px] border-chart3 text-chart3;
+}
+
+@utility yj-stb--ride {
+  @apply border-[1.5px] border-neutral-400 text-muted-foreground;
+}
+
+@utility yj-stb--dead {
+  @apply border-[1.5px] border-destructive text-destructive;
+}
+
+@utility yj-stb--overseas {
+  @apply border-[1.5px] border-primary text-primary;
+}
+
+@utility yj-stb--sire {
+  @apply border-[1.5px] border-chart5 text-chart5;
+}
+
+@utility yj-tm {
+  /* 种马：chart5 浅青绿（海外=primary 青绿，同族不同色） */
+
+  /* 面积图/色块（profile 概览三组共用 · 仅此一页使用不抽离 §48）：
+   * squarified treemap 面积 ∝ 匹数（算法在 profile.html renderOverview 内）。
+   * .yj-tm 只管块形态（绝对定位/圆角/hover）；.yj-tm--* 是**纯色类**（只 bg+text、不带布局属性）；
+   * 类名字面量都在 profile.html → content 扫得到，@layer 安全。
+   * 配色 = 200 级低饱和浅底 + 同 hue 800/900 级深字 —— 中央/地方现役=青绿/蓝同族（现役两档）、
+   * 繁殖=橙、乘马=黄绿、JRA抹消=中性灰（去向不明=灰）、种马=紫、未登录=蓝灰（尚无记录）、海外=primary/20、
+   * 死亡=最浅灰（终点/退场=无彩色，比其他类「褪色」一档）；性别三列例外，用基本信息徽章指定色（见下方性别段注释）。 */
+  /* hover/按压（§157 交互升级）：上浮 + 阴影 + 微降亮度；active 按压回弹（触屏点按也有反馈）。
+   * transition 含 transform/box-shadow —— 块为绝对定位，transform 不与 left/top 冲突 */
+  @apply absolute flex flex-col items-center justify-center overflow-hidden rounded-[6px] leading-tight transition-[filter,transform,box-shadow] duration-200 will-change-transform hover:-translate-y-0.5 hover:shadow-md hover:brightness-95 active:translate-y-0 active:shadow-xs active:brightness-90;
+}
+
+@utility yj-tm-h {
+  @apply flex-row items-center gap-x-1.5;
+}
+
+@utility yj-tm-n {
+  /* 宽扁块横排标签：类名+数字一行（块渲染按面积选） */
+  @apply text-[11.5px] font-semibold tracking-[.3px];
+}
+
+@utility yj-tm-v {
+  @apply mt-0.5 text-[20px] font-bold tabular-nums;
+}
+
+@utility yj-tm-v--s {
+  @apply mt-0 text-[14px];
+}
+
+@utility yj-tm-v--xs {
+  @apply mt-0 text-[11px];
+}
+
+@utility yj-tm-p {
+  @apply mt-0.5 text-[11px] font-medium tabular-nums opacity-70;
+}
+
+@utility yj-tm--live {
+  /* 概览占比行（面积差难辨，标注才读得准） */
+  @apply bg-teal-100 text-teal-800;
+}
+
+@utility yj-tm--local {
+  @apply bg-sky-100 text-sky-800;
+}
+
+@utility yj-tm--breed {
+  @apply bg-orange-100 text-orange-800;
+}
+
+@utility yj-tm--ride {
+  @apply bg-lime-100 text-lime-800;
+}
+
+@utility yj-tm--unknown {
+  @apply bg-neutral-100 text-neutral-500;
+}
+
+@utility yj-tm--sire {
+  @apply bg-violet-100 text-violet-800;
+}
+
+@utility yj-tm--dead {
+  @apply bg-neutral-200 text-neutral-500;
+}
+
+@utility yj-tm--unreg {
+  @apply bg-slate-100 text-slate-600;
+}
+
+@utility yj-tm--overseas {
+  @apply bg-primary/10 text-primary;
+}
+
+@utility yj-tile {
+  /* 性别三等分列（male/female/gelding）配色 = 基本信息性别徽章同款指定色（profile sexBadge 全站基准，
+   * leaderboard 名字色 / 搜索列表色条同源：牡蓝 #C9EFFE/#0B5A8C · 牝粉 #FFDBD5/#B03A30 · 骟灰 #EFEFEF/#5A5A5A）；
+   * 概览总数不占面积 → 组标题右侧 chip（text-primary），不占用色类 */
+  @apply flex flex-col rounded-[10px] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0;
+}
+
+@utility yj-tm--y1 {
+  /* 概览年份占比块 y1..y12：按年份降序位次取色（新年份插队拿 y1、其余顺移，未知年份排最后照常参与）。
+   * v1 仅 5 色且全在蓝青族（sky/indigo/cyan/blue/teal）→ 年份一多取模重色，整片蓝紫两族难分辨
+   * （kzn 9 厩年每色两现，用户定调「有几个年份就有几个颜色」）；v2 扩 12 色全 hue 铺开、冷暖交替。
+   * §171.1（2026-11-02 用户反馈「不要用饱和度太高的颜色」）：200 浅底 + 900 深字 → **100 浅底 + 700 字**，
+   * 12 色仍全异色可分辨，但整体压一档饱和度，长排卡片不再刺眼。 */
+  @apply bg-sky-100 text-sky-700;
+}
+
+@utility yj-tm--y2 {
+  @apply bg-violet-100 text-violet-700;
+}
+
+@utility yj-tm--y3 {
+  @apply bg-teal-100 text-teal-700;
+}
+
+@utility yj-tm--y4 {
+  @apply bg-rose-100 text-rose-700;
+}
+
+@utility yj-tm--y5 {
+  @apply bg-amber-100 text-amber-700;
+}
+
+@utility yj-tm--y6 {
+  @apply bg-indigo-100 text-indigo-700;
+}
+
+@utility yj-tm--y7 {
+  @apply bg-lime-100 text-lime-700;
+}
+
+@utility yj-tm--y8 {
+  @apply bg-fuchsia-100 text-fuchsia-700;
+}
+
+@utility yj-tm--y9 {
+  @apply bg-cyan-100 text-cyan-700;
+}
+
+@utility yj-tm--y10 {
+  @apply bg-orange-100 text-orange-700;
+}
+
+@utility yj-tm--y11 {
+  @apply bg-emerald-100 text-emerald-700;
+}
+
+@utility yj-tm--y12 {
+  @apply bg-blue-100 text-blue-700;
+}
+
+@utility yj-tm--male {
+  @apply bg-[#C9EFFE] text-[#0B5A8C];
+}
+
+@utility yj-tm--female {
+  @apply bg-[#FFDBD5] text-[#B03A30];
+}
+
+@utility yj-tm--gelding {
+  @apply bg-[#EFEFEF] text-[#5A5A5A];
+}
+
+@utility yj-cp {
+  /* §158 详情页交互（profile.html 专用，类名字面量在该页 JS → content 扫得到）：
+   * 字段行点击复制（.yj-cp 行 / .yj-cp-v 值槽 / .yj-cp-ok 复制成功浮标） */
+  @apply cursor-pointer transition-colors duration-150 hover:bg-muted/70;
+}
+
+@utility yj-cp-v {
+  @apply relative;
+}
+
+@utility yj-cp-ok {
+  @apply relative -top-px ml-1.5 inline-block rounded bg-accent px-1.5 py-px align-middle text-[10px] font-semibold leading-normal text-accent-foreground;
+  animation: yjCpOk 1.2s ease both;
+}
+
+@utility yj-more-arr {
+  /* 「详细数据→」箭头 hover 位移（raceSection 链接） */
+  @apply ml-px inline-block transition-transform duration-200;
+  .yj-more:hover & {
+    @apply translate-x-0.5;
+  }
+}
+
+@utility yj-more {
+  &:hover .yj-more-arr {
+    @apply translate-x-0.5;
+  }
+}
+
+@utility yj-ed-thumbs {
+  /* §150 照片网格（docs/DESIGN.md §150）：120px 缩略图格（首图「封面」徽标 + 序号 + 悬停 ✕）
+   * + 末尾虚线「＋」加号格（点击上传 / 外部文件拖入 / Ctrl+V 粘贴）；容器拖入高亮 = .yj-ed-extdrop。 */
+  @apply mt-2 flex list-none flex-wrap gap-2.5 p-0;
+}
+
+@utility yj-ed-thumb {
+  @apply relative m-0 flex w-[120px] flex-none flex-col overflow-hidden rounded-[10px] border border-border bg-muted/20;
+}
+
+@utility yj-ed-cover {
+  @apply absolute left-1.5 top-1.5 rounded bg-primary px-1.5 py-px text-[10px] font-semibold text-primary-foreground;
+}
+
+@utility yj-ed-index {
+  @apply absolute left-1.5 top-1.5 rounded bg-black/55 px-1.5 py-px text-[10px] font-semibold tabular-nums text-white;
+}
+
+@utility yj-ed-thumb--add {
+  border-style: dashed;
+  .yj-ed-extdrop & {
+    @apply border-primary bg-accent/25;
+  }
+}
+
+@utility yj-ed-thumb-add {
+  @apply flex h-full w-full cursor-pointer select-none flex-col items-center justify-center gap-1 py-5 text-muted-foreground;
+  .yj-ed-thumb--empty & {
+    @apply py-9;
+  }
+}
+
+@utility yj-ed-thumb--empty {
+  @apply w-full;
+  & .yj-ed-thumb-add {
+    @apply py-9;
+  }
+}
+
+@utility yj-ed-extdrop {
+  @apply rounded-xl outline-2 outline-dashed outline-offset-4 outline-primary/50;
+  & .yj-ed-thumb--add {
+    @apply border-primary bg-accent/25;
+  }
+}
+
+@utility yj-ed-tagpill {
+  /* §150 航迹线表单：标签胶囊流（点胶囊就地展开编辑）+ 图片小格（84×60，替换手填路径文本框）。 */
+  @apply inline-flex cursor-pointer select-none items-center gap-1.5 rounded-full border border-border bg-card py-[3px] pl-2.5 pr-1.5 text-[12px] text-foreground transition-colors hover:border-primary;
+}
+
+@utility yj-ed-tagdot {
+  @apply inline-block h-2 w-2 flex-none rounded-full;
+}
+
+@utility yj-ed-tagx {
+  @apply flex h-4 w-4 flex-none items-center justify-center rounded-full text-[10px] leading-none text-muted-foreground hover:bg-muted hover:text-destructive;
+}
+
+@utility yj-ed-tlph {
+  @apply relative block h-[60px] w-[84px] flex-none overflow-hidden rounded-lg border border-border bg-muted/20;
+  & img {
+    @apply h-full w-full object-contain;
+  }
+}
+
+@utility yj-ed-tlph-x {
+  @apply absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded bg-black/55 text-[10px] leading-none text-white hover:bg-destructive;
+}
+
+@utility yj-ed-tlph--empty {
+  @apply flex items-center justify-center;
+}
+
+@utility yj-ed-card {
+  /* 航迹线空态入口卡（v3 signature）：「引用比赛 / 自填荣誉」两张邀请卡，图标 + 标题 + 一句说明 */
+  @apply flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-2 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary hover:bg-accent/25 disabled:cursor-not-allowed disabled:opacity-50;
+  & b {
+    @apply text-[13.5px] font-bold text-foreground;
+  }
+  & span:not(.yj-ed-card-ico) {
+    @apply text-[11.5px] leading-[1.55] text-muted-foreground;
+  }
+}
+
+@utility yj-ed-card-ico {
+  @apply grid h-8 w-8 flex-none place-items-center rounded-lg bg-primary/10 text-primary;
+  & svg {
+    @apply h-4 w-4;
+  }
+}
+
+@utility yj-ed-chipdot {
+  /* 保存条模式点 / 状态点 */
+  @apply inline-block h-[7px] w-[7px] flex-none rounded-full;
+}
+
+@utility yj-ftag {
+  /* 首页快捷标签（左栏顶部战绩筛选，2026-11-27）：pill + 右侧计数（小一号、淡一档）。
+   * 三个档位是嵌套关系（G1 马 ⊂ 重赏马 ⊂ 有胜），计数由 races-bundle 派生后回填。
+   * 选中态/零值态在 @layer 外（.yj-ftag.is-on / .yj-ftag--zero —— is-on 是 JS 拼接的动态类） */
+  @apply inline-flex cursor-pointer select-none items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-[3px] text-[11.5px] font-semibold leading-[1.6] text-secondary-foreground transition-[background-color,border-color,color] duration-150 hover:border-primary/45 hover:bg-primary/5 hover:text-primary active:scale-[.98];
+  & b {
+    @apply text-[10.5px] font-bold tabular-nums text-muted-foreground;
+  }
+}
+
+@layer utilities {
+  /* ---------- 字体（定稿：思源黑体默认 + Geist 拉丁回退） ---------- */
+  @font-face {
+    font-family: 'Geist';
+    src: url('../assets/fonts/geist-latin.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+  }
 }
 
 @layer base {
@@ -37,518 +2097,15 @@
 
 /* ---------- 通用组件（Tailwind 组合类，@apply 封装复用） ---------- */
 @layer components {
-  /* ★ 暗色模式待办（2026-10-30 UI 审查 §2）：tailwind.config.js 已挂 darkMode:'class'，
-   * 但深色 token 尚未定义。将来接入时，本文件里所有**写死 hex 的组件**都要补 dark 变体，
-   * 清单：.card / .seg / .yj-ov-*（渐变描边+径向雾，需整体重做）/ .yj-no1-3 / .yj-nkm1-3 /
-   * .yj-tm--*（200 浅底 + 900 深字要反向）/ .yj-g1-g3 / .yj-ed-* / .nav-item::before。
-   * 走 @apply token 的类（如 .yj-ed-in、.yj-stb）只需换 token 值，不必逐类改。 */
-  .card { @apply rounded-[10px] border border-border bg-card text-card-foreground; }
   table { @apply w-full border-collapse text-[13.5px]; }
   thead th { @apply whitespace-nowrap border-b border-border bg-muted/40 px-[13px] py-[9px] text-left text-[12.5px] font-semibold tracking-[.5px]; }
   tbody td { @apply whitespace-nowrap border-b border-border px-[13px] py-2; }
   tbody tr:last-child td { @apply border-b-0; }
+  /* 元素限定选择器（升级工具无法转成 @utility，手工保留原规则） */
   tbody tr.sub td { @apply bg-muted/25 text-[12.5px] text-muted-foreground; }
   td.num { @apply text-right tabular-nums; }
   td.win { @apply font-semibold text-primary; }
-  .sec-title { @apply mt-7 mb-3 flex items-center gap-2.5 text-[14px] font-bold uppercase tracking-[1px] text-secondary-foreground; }
-  .sec-title::before { content:""; width:4px; height:16px; border-radius:2px; background:hsl(177 88.7% 34.7%); flex:none; }
-
-  /* 页头标题（每页顶部「青绿条 + 大写标题」）：色条由 ::before 承担，页内不再放 <span>。
-   * 组件只含 6 页共享的不变式（排版 + 色条，与原 <span class="h-4 w-1 flex-none rounded bg-primary"> 逐像素等值）；
-   * 间距差异（内容页 mb-7 / profile 页头 padding）留在各页 utility，不进组件 */
-  .page-title { @apply flex items-center gap-2.5 text-[14px] font-bold uppercase tracking-[1px] text-secondary-foreground; }
-  .page-title::before { content:""; @apply h-4 w-1 flex-none rounded bg-primary; }
   select, input { @apply h-9 rounded-md border border-input bg-background px-2.5 text-[13px] text-foreground; }
-  .hint-empty { @apply py-[60px] px-5 text-center text-[13.5px] text-muted-foreground; }
-  /* 空态紧凑变体（stats / leaderboard 卡内空态）：原两页各自重定义 .hint-empty 为 26px，
-   * 与 theme.css 的 60px 版并存导致同站两种空态间距（2026-10-30 UI 审查 §30 收口）。 */
-  .hint-empty--sm { @apply py-[26px] px-2.5 text-center text-[13px] text-muted-foreground; }
-
-  /* ---------- KPI 条（stats / datechart / leaderboard 三页共用）----------
-   * 2026-10-30 UI 审查 §29 收口：三页原各自定义 .st-kpi/.dc-kpi/.lb-kpi，实测 padding/
-   * 分隔线/字号/颜色逐项相同（padding:2px 18px、border-left:#ececec、k 11px、v 20px、hi #0aa7a0）
-   * —— 属 §48 第 5 条「≥3 处使用」的收口门槛内，合并为本组件。
-   * 用法：<div class="yj-kpis"><div class="yj-kpi"><span class="k">…</span><span class="v">…</span></div>…</div>
-   * 图标（奖杯等）由调用处自带 <i class="…">，不进组件。 */
-  .yj-kpis { display: flex; flex-wrap: wrap; }
-  .yj-kpi { padding: 2px 18px; border-left: 1px solid #ececec; }
-  .yj-kpi:first-child { padding-left: 2px; border-left: 0; }
-  .yj-kpi .k { font-size: 11px; font-weight: 600; letter-spacing: .5px; color: #8a8a8a; white-space: nowrap; }
-  .yj-kpi .v { margin-top: 2px; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; color: #171717; white-space: nowrap; }
-  .yj-kpi .v.hi { color: #0aa7a0; }
-  .yj-kpi .v.dim { color: #a1a1aa; }
-  @media (max-width: 768px) {
-    .yj-kpi { padding: 2px 12px; }
-    .yj-kpi .v { font-size: 16px; }
-  }
-
-  /* ---------- 外壳侧栏导航项：当前页指示器 ----------
-   * 2026-10-30 UI 审查 §4：原选中态是「整条实心 primary 底 + 白字」，在 220px 侧栏里
-   * 面积过大、与未选中项（灰字）之间缺少层次过渡。改为「浅青底 + 左侧 3px 竖条 + 深青字」，
-   * 底色/字色由 index.html 的 data-[on=true]:bg-accent / text-accent-foreground 承担，
-   * 本组件只负责那条竖条（伪元素，不占布局）。 */
-  .nav-item { position: relative; }
-  .nav-item::before {
-    content: ""; position: absolute; left: 0; top: 50%;
-    width: 3px; height: 18px; border-radius: 0 2px 2px 0;
-    transform: translateY(-50%) scaleY(0);
-    background: #0aa7a0; transition: transform .16s ease;
-  }
-  .nav-item[data-on="true"]::before { transform: translateY(-50%) scaleY(1); }
-  @media (prefers-reduced-motion: reduce) { .nav-item::before { transition: none; } }
-
-  /* 分段控件（stats 场地/口径切换 + datechart 单位切换；原两页各持一份本地 CSS，2026-xx 收口统一）：
-   * 规范值取 32px 高（= Tailwind h-8 标准控件高，与页内相邻按钮对齐）；原 stats 30px 版归齐于此。 */
-  .seg { display:inline-flex; overflow:hidden; border:1px solid #e5e5e5; border-radius:8px; background:#fff; }
-  .seg button { height:32px; padding:0 15px; border:0; border-right:1px solid #ececec; background:#fff; font-size:13px; color:#52525b; cursor:pointer; transition:background .15s,color .15s; white-space:nowrap; }
-  .seg button:last-child { border-right:0; }
-  .seg button:not([data-on=true]):hover { background:#f5f5f5; }
-  .seg button[data-on=true] { background:#0aa7a0; color:#fff; font-weight:600; }
-
-  /* ---------- 数据概览色带（profile.html「通算成績+三率+三赏金」；候选定稿 tests/ov5/s9.html 晨雾光晕） ----------
-   * 皮肤只此一处：渐变描边(.yj-ov-outer) + 径向雾/分格线(.yj-ov-band 系) + mb 堆叠。
-   * 结构类名字面量全在 profile.html 的 JS 串里（content 可扫到，@layer 不裁剪）。 */
-  .yj-ov-outer { border-radius:17px; padding:1px; background:linear-gradient(100deg,#0aa7a0 0%,#6fcac4 35%,#d9efed 70%,#eef7f6 100%); }
-  .yj-ov-band { border-radius:16px; background:radial-gradient(420px 200px at 6% 0%,#e7f6f4 0%,rgba(231,246,244,0) 62%),radial-gradient(520px 260px at 100% 100%,#d8f0ed 0%,rgba(216,240,237,0) 55%),#fff; display:flex; align-items:center; flex-wrap:wrap; padding:21px 0 21px 28px; color:#173330; }
-  .yj-ov-lab, .yj-ov-k { font-size:9.5px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:#5f8a86; white-space:nowrap; }
-  .yj-ov-rec { padding-right:24px; border-right:1px solid rgba(10,167,160,.22); }
-  .yj-ov-lab { display:block; margin-bottom:9px; }
-  .yj-ov-big { display:block; font-size:38px; font-weight:700; letter-spacing:-.5px; line-height:1; color:#0b5f5b; white-space:nowrap; font-variant-numeric:tabular-nums; }
-  .yj-ov-br { display:block; margin-top:8px; font-size:12px; font-weight:500; letter-spacing:1px; color:rgba(11,95,91,.55); font-variant-numeric:tabular-nums; }
-  .yj-ov-rate { padding:0 18px; border-right:1px solid rgba(10,167,160,.22); text-align:center; }
-  .yj-ov-rate .yj-ov-k { display:block; margin-bottom:9px; }
-  .yj-ov-rate b { display:block; min-width:2.7em; font-size:24px; font-weight:700; letter-spacing:-.5px; line-height:1; font-variant-numeric:tabular-nums; color:#173330; }
-  .yj-ov-hi b { color:#0aa7a0; }
-  .yj-ov-prizes { flex:1; display:flex; min-width:0; padding:0 28px 0 6px; }
-  .yj-ov-m { flex:1; min-width:0; padding:2px 0 2px 22px; border-left:1px solid rgba(10,167,160,.22); text-align:center; }
-  .yj-ov-m:first-child { border-left:none; }
-  .yj-ov-m .yj-ov-k { display:block; margin-bottom:9px; color:#0b5f5b; opacity:.72; letter-spacing:1.6px; }
-  .yj-ov-m b { font-size:28px; font-weight:700; letter-spacing:-.5px; line-height:1; font-variant-numeric:tabular-nums; white-space:nowrap; color:#0b5f5b; }
-  .yj-ov-m b em { font-style:normal; font-size:11.5px; font-weight:500; color:rgba(11,95,91,.55); margin-left:3px; }
-  .yj-ov-dim { color:rgba(11,95,91,.26) !important; }
-  .yj-ov-sub { margin-top:3px; font-size:10.5px; color:rgba(11,95,91,.5); white-space:nowrap; }
-  /* 四格均分变体（2026-10-31 方案B定稿）：赏金组加「总赏金」后 4 格并列。
-   * 容器 flex-wrap：右栏宽（≥~1250px 视口）1×4，中等宽度自动折 2×2，窄屏不重叠
-   * （profile 右栏 = 视口-450 左右；候选对比见 tests/prize-band-variants.html）。
-   * 数值 24px = 与三率 .yj-ov-rate b 同级（二轮 20px 被用户否掉：比 42.9% 还小、主次颠倒） */
-  .yj-ov-prizes--4 { flex-wrap:wrap; row-gap:6px; }
-  .yj-ov-prizes--4 .yj-ov-m { flex:1 1 120px; }
-  .yj-ov-prizes--4 .yj-ov-m b { font-size:24px; }
-  .yj-ov-prizes--4 .yj-ov-m .yj-ov-k { letter-spacing:.8px; }
-  .yj-ov-prizes--4 { padding-right:16px; }
-  .yj-ov-prizes--4 .yj-ov-m { padding-left:12px; }  /* 主胜鞍：概览色带第二行（全宽脚注行）——在「通算成绩 / 三率 / 三赏金」之后另起一行，细分隔线隔开。
-   * 空数组时整行不渲染（由 profile.html 决定是否输出），所以这里只负责有内容时的排布；
-   * 条目 = 年份 + 赛名 + 等级徽章（徽章复用 race-rows.js 的 .yj-grade）。 */
-  .yj-ov-wins { flex:0 0 100%; display:flex; flex-wrap:wrap; align-items:baseline; gap:7px 20px;
-    margin-top:16px; padding:13px 28px 0 0; border-top:1px solid rgba(10,167,160,.22); }
-  .yj-ov-wins .yj-ov-k { flex:none; }
-  .yj-ov-win { display:inline-flex; align-items:baseline; white-space:nowrap; }
-  /* 年份用实色 #0b5f5b（原 rgba(11,95,91,.5) 在半透明浅底上对照不足、看着发灰）；
-   * 同一赛事多次获胜时这里是「2021·2022」合并年份，字重保持 600 不加粗，仍让赛名（#173330）当主角 */
-  .yj-ov-win-y { margin-right:6px; font-size:11px; font-weight:600; letter-spacing:.5px; color:#0b5f5b; font-variant-numeric:tabular-nums; }
-  .yj-ov-win-n { font-size:13px; font-weight:600; color:#173330; }
-  .yj-ov-wins .yj-grade { margin-left:6px; padding:1px 6px; font-size:10.5px; }
-  /* §158 着顺构成条：1着/2着/3着/着外 分段横条（宽度 ∝ 匹数，flex-grow 铺排；
-   * 段色 = 全站数据语义色 bg-primary/bg-chart2/bg-chart3/bg-neutral-300，类名在 profile.html）。
-   * 段内 title 即悬停说明；入场 scaleX 生长动画（keyframes 在 @layer 外） */
-  .yj-ov-bar { display:flex; overflow:hidden; border-radius:99px; margin-top:10px; width:150px; height:6px; background:#f5f5f5; }
-  .yj-ov-bar i { display:block; height:100%; transform-origin:left center; animation:yjBarIn .5s cubic-bezier(.22,.61,.36,1) backwards; transition:filter .15s ease; }
-  .yj-ov-bar:hover i { filter:brightness(1.06); }
-  @media (max-width:767px){
-    .yj-ov-band { padding:16px 18px; gap:14px 0; }
-    .yj-ov-rec { width:100%; border-right:none; padding-right:0; display:flex; flex-wrap:wrap; align-items:baseline; column-gap:10px; }
-    .yj-ov-lab { flex:0 0 100%; }
-    .yj-ov-big { font-size:28px; }
-    .yj-ov-br { margin-top:0; }
-    .yj-ov-rate { flex:1; padding:0 10px; text-align:left; border-right:none; }
-    .yj-ov-rate b { font-size:18px; min-width:0; }
-    .yj-ov-prizes { flex:0 0 100%; width:100%; flex-direction:column; padding:4px 0 0; border-top:1px solid rgba(10,167,160,.22); }
-    .yj-ov-m { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; padding:9px 0; border-left:none; text-align:left; }
-    .yj-ov-m + .yj-ov-m { border-top:1px solid rgba(10,167,160,.14); }
-    .yj-ov-m .yj-ov-k { margin-bottom:0; }
-    /* sub 细注（収得副行 / 总赏金明细）独占第二行：mb 端 .yj-ov-m 横排 + sub flex:0 0 100% 换行，
-       不然会挤成 k|b|sub 三段散布（2026-10-31 总赏金上格时顺手修正） */
-    .yj-ov-m .yj-ov-sub { flex:0 0 100%; order:3; margin-top:1px; }
-    /* 四格变体在 mb 纵排里 flex-basis 要还原 auto：120px 的行向 basis 会变成每行最小高（撑出大空行） */
-    .yj-ov-prizes--4 .yj-ov-m { flex-basis:auto; }
-    .yj-ov-m b { font-size:20px; }
-    /* --4 的 24px（PC 与三率同级）特异性更高会盖过上一行；mb 端回到 20px 紧凑行 */
-    .yj-ov-prizes--4 .yj-ov-m b { font-size:20px; }
-    .yj-ov-wins { margin-top:12px; padding:11px 0 0; gap:6px 14px; }
-    .yj-ov-wins .yj-ov-k { flex:0 0 100%; }
-    .yj-ov-win-n { font-size:12.5px; }
-    /* §158 构成条 mb：从大字下方定宽条改为通栏细条 */
-    .yj-ov-bar { width:100%; }
-  }
-
-  /* ---------- 比赛记录徽章与 mb 卡片（races.html / datechart.html 明细共用；单一出处） ----------
-   * 与 front/public/race-rows.js 配套：共享模块产出这些类名的标记，样式定义只此一处。
-   * 任何一页要改徽章/卡片观感，改这里即两页同步（timeline.html 另有 22px 小号徽章，
-   * 其页内 <style> 在 theme.css 之后，按级联覆盖，不受影响）。 */
-  /* 等级徽章：JBIS 实心胶囊 + 白字；★ 类名全小写，与 G 表取值一一对应
-   * （配色 .yj-g* 在 @layer 之外，见文件下方说明） */
-  .yj-grade{display:inline-block;margin-left:6px;border-radius:100px;padding:2px 7px;font-size:11px;font-weight:700;line-height:1.35;color:#fff;vertical-align:1px}
-  /* 着顺徽章：仅 1/2/3 有颜色+边框（无字重/阴影/光晕） */
-  .yj-no{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:4px;border:1px solid transparent;font-size:13px}
-  .yj-no1{background-color:#ffef7f;border-color:#e2cc38;color:#000}
-  .yj-no2{background-color:#cbdeff;border-color:#87aee6;color:#000}
-  .yj-no3{background-color:#efc79f;border-color:#dca167;color:#000}
-  /* 人气徽章（PC）：与着顺徽章完全同款（yj-no 底座 + 同色浅底彩边黑字） */
-  .yj-nk1{background-color:#ffef7f;border-color:#e2cc38;color:#000}
-  .yj-nk2{background-color:#cbdeff;border-color:#87aee6;color:#000}
-  .yj-nk3{background-color:#efc79f;border-color:#dca167;color:#000}
-  /* 人气（mb 纯数字版）：1/2/3 浅色做底 + 深色数字，4+ 纯数字
-   * ★ 同源色板：JS 侧单一出处 = race-rows.js 的 PLACE_BG（datechart 进板数 / stats 着别分布条同源），改色两处同步 */
-  .yj-nkm1{background:#FEED88}
-  .yj-nkm2{background:#CCDFFD}
-  .yj-nkm3{background:#ECC6A2}
-  .yj-nkm1,.yj-nkm2,.yj-nkm3{color:#171717;font-weight:600;border-radius:4px;padding:1px 5px}
-  /* ---------- 枠番/馬番 合并块（PC 表 · 2026-12-13 用户定稿） ----------
-   * 底色 = JRA 官方枠色、数字 = 馬番（两列合成一格，见 race-rows.js 的 wakubanCell / WAKU_MERGE）；
-   * 悬停出「枠番 / 馬番」浮层（与 .yj-pv 同款写法，色盲用户也能读到枠番）。
-   * 色值 = 数据语义色（与 racing-calendar embed 的马号色带 / share.js::WAKU 同源），改色两处同步。
-   * 类名在 race-rows.js 里是**字面量表**（WAKU_CLS）→ content 扫得到，放 @layer 内不会被裁。 */
-  .yj-wk{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 4px;border-radius:4px;font-size:12.5px;font-weight:700;line-height:1;letter-spacing:0}
-  .yj-wk1{background:#fff;color:#0a0a0a;box-shadow:inset 0 0 0 1px #c9ccd1}   /* 白枠：浅底必须补一圈描边才看得出是色块 */
-  .yj-wk2{background:#26262a;color:#fff}
-  .yj-wk3{background:#d0342c;color:#fff}
-  .yj-wk4{background:#2b62b0;color:#fff}
-  .yj-wk5{background:#f2c500;color:#4a3b00}
-  .yj-wk6{background:#1e7d46;color:#fff}
-  .yj-wk7{background:#e8791e;color:#fff}
-  .yj-wk8{background:#ef8bab;color:#8c2748}
-  .yj-wk0{background:#f1f2f4;color:#5c6268}   /* 无枠番（海外 / 未確定）→ 中性灰块 */
-  .yj-wk[data-tip]{position:relative;cursor:default}
-  .yj-wk[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;font-size:11px;font-weight:400;line-height:1.5;padding:4px 8px;border-radius:6px;white-space:nowrap;z-index:30;box-shadow:0 2px 8px rgba(0,0,0,.18)}
-  .yj-wk[data-tip]:hover::before{content:"";position:absolute;top:calc(100% + 1px);left:50%;transform:translateX(-50%);border:5px solid transparent;border-bottom-color:#1f2937;z-index:30}
-
-  /* mb 软分行卡片（≤768px，JS 渲染时用）：标题一行 + 分组行，无横线分隔 */
-  .yj-mb.dnf{opacity:.5}
-  .yj-mb-top{display:flex;align-items:center;gap:8px;padding:10px 12px 3px}
-  .yj-mb-date{font-size:11.5px;color:#8a9096;font-weight:600;white-space:nowrap}
-  .yj-mb-race{font-size:13px;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  /* 性齢槽（§78）：馬名槽后的元信息，观感与日期槽同档（小号灰）；flex:none 不跟名称槽抢宽、长马名省略号挤不到它 */
-  .yj-mb-sexage{flex:none;font-size:11.5px;color:#8a9096;font-weight:600;white-space:nowrap}
-  .yj-mb-place{flex:none}
-  /* 分组行（§167.1 用户改稿）：维持原自然流式排布（space-between 机械撑满已否决），
-   * 仅把字段左右间隔加大（12→20px），弱化拥挤感即可 */
-  .yj-mb-line{display:block;padding:1px 12px;font-size:12px;color:#3a4149;line-height:1.8}
-  .yj-mb-line:last-child{padding-bottom:11px}
-  .yj-mb-item{white-space:nowrap;margin-right:20px}
-  .yj-mb-item:last-child{margin-right:0}
-  .yj-mb-item i{font-style:normal;font-size:10.5px;color:#9aa0a6}
-  .yj-mb-item b{font-weight:500}
-  .yj-mb-item .yj-race{font-weight:600}
-  .yj-mb-item .tm{color:#0aa7a0;font-weight:700;font-size:12.5px}
-  .yj-mb-item .diff{color:#b0b5bb}
-  .yj-mb-dist b{font-weight:600}
-  /* 马名跳转（跨马列表 → 基本信息页） */
-  .hjump{color:#0b6b64;font-weight:600;text-decoration:none;border-bottom:1px dashed rgba(10,167,160,.4)}
-  .hjump:hover{color:#0aa7a0;border-bottom-color:#0aa7a0}
-  /* 赛事名跳转（比赛记录表 → netkeiba 结果页，§80）：用户点名「不需要任何提醒的样式」→
-   * 继承色/无下划线/无 hover 变化，观感与普通文本一致（仅光标可感知可点） */
-  /* 赛事名可点击提醒（§158 用户定稿）：浅灰虚线下划线暗示「有链接」，hover 加深；
-   * 观感仍近文本、不抢行，新标签页打开（race-rows.js raceLink 输出） */
-  .yj-rlink{color:inherit;text-decoration:underline;text-decoration-style:dashed;text-decoration-color:#d4d4d4;text-decoration-thickness:1px;text-underline-offset:3px}
-  .yj-rlink:hover{text-decoration-color:#a3a3a3}
-  /* 速览徽章（2026-12-01 用户定稿）：SP 结果页当天先落的记录，db 收录后整条替换（race-rows.js previewBadge）。
-   * 刻意比等级徽章轻一档（虚线描边、无实心底色），不和重赏徽章抢注意力；tooltip 复用 .yj-name-toggle 写法 */
-  .yj-pv{display:inline-block;margin-left:6px;border-radius:100px;padding:1px 6px;font-size:10.5px;font-weight:600;line-height:1.5;color:#0a8f88;border:1px dashed #7fd6d1;background:#eefbfa;vertical-align:1px;white-space:nowrap}  /* 马名语言切换（日文名/英文名 ⇄ 港译名/自译名）：比赛记录页（跨马主表列头 / mb 汇总行）与
-   * 日期统计明细（列出马名列头 / 明细标题行）共用同一控件 —— 样式单一出处 = 此处；
-   * 带 data-tip 时自绘悬停浮层（与 races.html 的 .filter-chip[data-tip] 同款观感） */
-  .yj-name-toggle{display:inline-flex;align-items:center;gap:3px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;letter-spacing:inherit}
-  .yj-name-toggle:hover{color:#0aa7a0}
-  .yj-name-toggle .yj-name-ico{font-size:12px;opacity:.55;transition:transform .18s}
-  .yj-name-toggle:hover .yj-name-ico{opacity:1;transform:rotate(180deg)}
-  .yj-name-toggle[data-tip],.yj-pv[data-tip]{position:relative}
-  .yj-name-toggle[data-tip]:hover::after,.yj-pv[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#1f2937;color:#fff;font-size:11px;padding:4px 8px;border-radius:6px;white-space:nowrap;z-index:30;box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:400}
-  .yj-name-toggle[data-tip]:hover::before,.yj-pv[data-tip]:hover::before{content:"";position:absolute;top:calc(100% + 1px);left:50%;transform:translateX(-50%);border:5px solid transparent;border-bottom-color:#1f2937;z-index:30}
-  /* 赛事列「条件标签」开关（2026-12）：与 .yj-name-toggle 同观感（同样从列头/汇总行触发），
-   * 差异在状态表达——关=灰（默认不展示），开=主色青 + 价签图标不透明。
-   * 只改图标/颜色，不改文案：状态靠 is-on 类与 aria-pressed 表达，避免两套文字。
-   * 提示文案含「当前已显示/已隐藏」，比 name-toggle 长 → 允许换行并限宽。 */
-  .yj-marks-toggle{display:inline-flex;align-items:center;gap:3px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;letter-spacing:inherit;opacity:.62;vertical-align:middle}
-  .yj-marks-toggle:hover{color:#0aa7a0;opacity:1}
-  .yj-marks-toggle.is-on{color:#0aa7a0;opacity:1}
-  .yj-marks-toggle .yj-marks-ico{width:11px;height:11px;opacity:.75;transition:opacity .18s}
-  .yj-marks-toggle.is-on .yj-marks-ico{opacity:1}
-  .yj-marks-toggle[data-tip]{position:relative}
-  .yj-marks-toggle[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);width:max-content;max-width:240px;white-space:normal;text-align:left;background:#1f2937;color:#fff;font-size:11px;line-height:1.6;padding:6px 9px;border-radius:6px;z-index:30;box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:400}
-  .yj-marks-toggle[data-tip]:hover::before{content:"";position:absolute;top:calc(100% + 1px);left:50%;transform:translateX(-50%);border:5px solid transparent;border-bottom-color:#1f2937;z-index:30}
-  /* 条件記号 chip（2026-12 · 出走资格/交流/限定/负重方式）：值存日文原值，显示中文短名（i18n.e），
-   * 悬停给完整释义（i18n.tip）—— `让磅`/`别定`/`特指` 这类译名光看字面不懂，必须有说明。
-   * 类名字面量 = race-rows.js 的 MK_CLS 表（content 扫得到，@layer 内不被裁）。
-   * 配色遵循全站数据语义色：開放=chart-2 青（中性信息）、交流=chart-3 橙（地方交流）、
-   * 限定/負磅=中性灰；红是「未完走」专用，此处不用。释义文案长（40~60 字）→ 允许换行并限宽。 */
-  .yj-mk{display:inline-block;margin-left:4px;border-radius:4px;padding:0 4px;font-size:10.5px;font-weight:600;line-height:1.55;border:1px solid;white-space:nowrap;vertical-align:1px}
-  .yj-mk-open{color:#0a8f88;border-color:#b6e5e2;background:#effbfa}
-  .yj-mk-exch{color:#b3720c;border-color:#f2d19a;background:#fdf7ec}
-  .yj-mk-limit{color:#6b7280;border-color:#e5e7eb;background:#f7f8f9}
-  .yj-mk-carry{color:#4b5563;border-color:#d8dce0;background:#f4f5f7}
-  .yj-mk[data-tip]{position:relative}
-  .yj-mk[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:0;transform:none;width:max-content;max-width:250px;white-space:normal;text-align:left;background:#1f2937;color:#fff;font-size:11px;line-height:1.6;padding:6px 9px;border-radius:6px;z-index:30;box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:400}
-  .yj-mk[data-tip]:hover::before{content:"";position:absolute;top:calc(100% + 1px);left:8px;border:5px solid transparent;border-bottom-color:#1f2937;z-index:30}
-
-  /* ---------- 视频回放（§185 / §186 / §187；产出 = race-rows.js video 列 + yj-video.js + 编辑台 editor-table.js） ----------
-   * 配色 = B 站品牌粉 #FB7299 及其浅阶（指定品牌色块，例外于「不写死 hex」约定，单一出处 = 此处，
-   * 同 PLACE_BG 先例）；图标内描边色由 yj-video.js 的内联 SVG 持有（同族色，改色两处同步）。
-   * §186.1 用户定稿：按钮只显示图标（不写「回放」二字）、遮罩完全透明、浮层挂顶层文档整页居中。
-   * 字幕二态（§187.1 定稿）：subtitle=true → 右上**小胶囊「字」**（9px，非圆形大角标），false 无角标；多源右下角数字角标。 */
-  /* §187：页面内不再放编辑入口（编辑统一在编辑台批量编辑）→ 单元格就是一个图标按钮 */
-  .yj-vid{position:relative;display:inline-flex;align-items:center;justify-content:center;width:28px;height:25px;padding:0;border:1px solid #f4c0d1;background:#fbeaf0;border-radius:7px;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
-  .yj-vid:hover{background:#f8dfe8;border-color:#ed93b1}
-  .yj-vid:active{transform:translateY(1px)}
-  .yj-vid svg{display:block;flex:none}
-  .yj-vid--other{border-color:#c9dcf0;background:#e6f1fb}
-  .yj-vid--other:hover{background:#dceaf8;border-color:#a9cdec}
-  /* §187.1 字幕角标定稿（用户选候选 A 的胶囊形，CC → 小号「字」）：圆角矩形胶囊，不是圆点；
-   * 字必须小（9px / 400，与多源数字角标同字号），只做「有/无」二态提示，不抢主图标。 */
-  .yj-vid-sub{position:absolute;right:-6px;top:-6px;min-width:16px;height:12px;border-radius:4px;background:#d4537e;color:#fff;font-size:9px;font-style:normal;font-weight:400;line-height:12px;text-align:center;padding:0 2px}
-  .yj-vid-n{position:absolute;right:-5px;bottom:-5px;min-width:13px;height:13px;border-radius:7px;background:#fff;border:1px solid #f4c0d1;color:#993556;font-size:9px;font-style:normal;line-height:12px;text-align:center;padding:0 2px}
-  /* 播放浮层（yj-video.js 播放 / editor-table.js 视频源编辑共用骨架）：挂 window.top.document → 整页居中；
-   * 遮罩完全透明（用户定稿），只靠弹窗自身阴影/描边分层；点空白 / Esc / × 关闭。 */
-  .yj-vm-mask{ @apply fixed inset-0 z-[300] flex items-center justify-center bg-transparent p-4 max-md:p-2; }
-  .yj-vm{ @apply flex max-h-[94vh] w-[min(880px,96vw)] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl ring-1 ring-black/5; }
-  .yj-vm-head{ @apply flex items-center gap-3 border-b border-border px-4 py-3; }
-  .yj-vm-title{ @apply min-w-0 flex-1 truncate text-[13.5px] font-semibold; }
-  .yj-vm-sub{ @apply ml-2 text-[11px] font-normal text-muted-foreground; }
-  .yj-vm-x{ @apply flex h-7 w-7 flex-none items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground; }
-  .yj-vm-tabs{ @apply flex flex-wrap gap-1.5 border-b border-border px-4 py-2; }
-  .yj-vm-tab{ @apply rounded-md border border-border px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted; }
-  .yj-vm-tab.is-on{ @apply border-primary bg-primary/10 text-primary; }
-  .yj-vm-frame{ @apply aspect-video w-full bg-black; }
-  .yj-vm-frame iframe{ @apply h-full w-full border-0; }
-  .yj-vm-ext{ @apply flex flex-col items-center justify-center gap-3 bg-muted text-muted-foreground; }
-  .yj-vm-open{ @apply rounded-md bg-primary px-3 py-1.5 text-[12px] font-semibold text-primary-foreground hover:opacity-90; }
-  .yj-vm-foot{ @apply flex flex-wrap items-center gap-2 border-t border-border px-4 py-2.5 text-[11.5px] text-muted-foreground; }
-  .yj-vm-chip{ @apply rounded px-1.5 py-0.5 text-[11px] bg-muted; }
-  .yj-vm-chip--sub{ @apply bg-[#f4c0d1] text-[#993556]; }
-  .yj-vm-cfg{ @apply inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground; }
-  .yj-vm-link{ @apply ml-auto font-semibold text-primary hover:underline; }
-  /* 手工配置弹窗（§186）：一场 N 个源，逐行填 URL/标题/分P/字幕 */
-  .yj-ve{ @apply w-[min(680px,96vw)]; }
-  .yj-ve-body{ @apply max-h-[64vh] overflow-y-auto px-4 py-3; }
-  .yj-ve-tip{ @apply mb-3 rounded-md bg-muted/70 px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground; }
-  .yj-ve-tip code{ @apply rounded bg-card px-1 py-0.5 text-[11px] text-foreground; }
-  .yj-ve-rows{ @apply flex flex-col gap-2.5; }
-  .yj-ve-row{ @apply rounded-lg border border-border p-3; }
-  .yj-ve-row-hd{ @apply mb-2 flex items-center gap-2; }
-  .yj-ve-no{ @apply text-[12px] font-semibold; }
-  .yj-ve-tag{ @apply rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary; }
-  .yj-ve-tag--auto{ @apply bg-muted text-muted-foreground; }
-  .yj-ve-del{ @apply ml-auto flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive; }
-  .yj-ve-f{ @apply mb-2 flex items-center gap-2 text-[11px] text-muted-foreground; }
-  .yj-ve-f>span{ @apply w-8 flex-none; }
-  .yj-ve-f input{ @apply min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-[12px] text-foreground outline-none focus:border-primary; }
-  .yj-ve-f--sm{ @apply mb-0; }
-  .yj-ve-f--sm input{ @apply w-16 flex-none; }
-  .yj-ve-minor{ @apply flex items-center gap-6; }
-  .yj-ve-check{ @apply flex items-center gap-1.5 text-[11.5px] text-muted-foreground; }
-  .yj-ve-add{ @apply mt-3 inline-flex items-center gap-1 rounded-md border border-dashed border-border px-3 py-1.5 text-[11.5px] text-muted-foreground hover:border-primary hover:text-primary; }
-  .yj-ve-foot{ @apply items-center; }
-  .yj-ve-btn{ @apply rounded-md border border-border px-3 py-1.5 text-[11.5px] font-medium text-foreground hover:bg-muted; }
-  .yj-ve-btn--primary{ @apply border-primary bg-primary text-primary-foreground hover:bg-primary/90; }
-  .yj-ve-btn--ghost{ @apply border-transparent text-muted-foreground; }
-  .yj-ve-spacer{ @apply flex-1; }
-  .yj-vtoast{ @apply fixed left-1/2 top-6 z-[400] -translate-x-1/2 rounded-lg bg-foreground px-4 py-2 text-[12px] font-medium text-background shadow-lg; }
-
-  /* ---------- 编辑台（只有 pages/edit.html + edit-timeline.html + public/editor.js 用）----------
-   * 2026-10 v3「工作台」改版（docs/DESIGN.md §87）：参考成熟编辑菜单的分组语言——
-   * 页首「编辑」分段导航（✎ 基本信息 / ⌇ 航迹线）、状态沉默化（沉默 = 与官方一致，不亮牌）、
-   * 中文标签为主 + 日文字段名降为次级。配色只用既有 token：primary 青绿 / chart3 橙（待保存）/
-   * accent 浅青（已保存）/ muted / destructive，不新增 hex。
-   * 每个类名都以完整字面量出现在 pages 下的 html 或 public/editor.js（tailwind content 已覆盖），
-   * 故放 @layer 不会被裁剪。 */
-  .yj-ed-mk { @apply grid h-[22px] w-[22px] flex-none place-items-center rounded-md bg-primary text-[11.5px] font-bold text-primary-foreground; }
-  .yj-ed-lbl { @apply text-[10.5px] font-semibold text-muted-foreground; }
-
-  /* 页首「编辑」分段导航（.yj-ed-tabs/.yj-ed-tab）：2026-10-25 用户定稿撤下——编辑台导航
-     统一收进外壳侧栏「编辑」组（front/index.html #editNav），类随之删除，勿复活。 */
-
-  /* 报头「上一匹 / 下一匹」 */
-  .yj-ed-nav { @apply h-7 w-7 flex-none rounded-md border border-input bg-card text-[15px] leading-none text-muted-foreground transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40; }
-
-  /* 状态胶囊：只在「已保存 / 待保存」亮牌；沉默 = 与官方一致（v3 定稿：与官方一致不显徽章） */
-  .yj-ed-state { @apply flex-none rounded-full bg-muted px-2 py-[2px] text-[10.5px] font-semibold text-muted-foreground; }
-  .yj-ed-state--pin { @apply bg-accent text-accent-foreground; }
-  .yj-ed-state--dry { @apply bg-chart3/15 text-chart3; }
-
-  /* 已存人工值行「官方值对照」的划线（officialHTML：表示「已被人工值替代」） */
-  .yj-ed-struck { @apply text-muted-foreground line-through decoration-muted-foreground/60 decoration-1; }
-
-  /* 控件：文本 / 下拉 / 备注（§150 统一 34px；v3 曾 38px semibold → 36px medium → 34px） */
-  .yj-ed-in { @apply h-[34px] w-full min-w-0 rounded-lg border border-input bg-card px-2.5 text-[13.5px] font-medium text-foreground; }
-  .yj-ed-in:focus { @apply border-primary outline-none ring-2 ring-primary/15; }
-
-  /* §151 下拉统一：select 一律 appearance-none + 自绘箭头（与文本输入同框同高；弹层仍是原生的，
-   * 但开合前的外观三页一致）。箭头色 = muted-foreground 同档灰。 */
-  .yj-ed-sel {
-    @apply h-[34px] min-w-0 appearance-none rounded-lg border border-input bg-card px-2.5 pr-8 text-[13.5px] font-normal text-foreground;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 0.6rem center;
-    background-size: 13px;
-  }
-  .yj-ed-sel:focus { @apply border-primary outline-none ring-2 ring-primary/15; }
-  .yj-ed-sel:disabled { @apply cursor-not-allowed opacity-50; }
-
-  /* §151 datalist 替身：f.list 字段（馬主/調教師/抹消_去向場所）的自定义建议浮层。
-   * 原生 datalist 弹层跟随系统主题（深色系统下突兀）且无法定制 → 收敛为这张受控卡。
-   * fixed 定位挂 body（台账 overflow-hidden 会裁内嵌面板），宽 = 触发输入框。 */
-  .yj-ed-sugpanel { @apply fixed z-[70] max-h-[248px] overflow-y-auto rounded-lg border border-border bg-card p-1 shadow-lg; }
-  .yj-ed-sugpanel button { @apply block w-full cursor-pointer truncate rounded-md px-2 py-1.5 text-left text-[12.5px] text-foreground hover:bg-accent; }
-  .yj-ed-sugpanel button[data-sugon] { @apply bg-accent; }
-  .yj-ed-sugpanel .yj-ed-sugempty { @apply px-2 py-1.5 text-[12px] text-muted-foreground; }
-
-  /* 小按钮（保存条 / 图片区 / 时间线区同一套） */
-  .yj-ed-op { @apply inline-flex h-7 flex-none items-center rounded-md border border-input bg-card px-2.5 text-[11.5px] font-medium text-secondary-foreground transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40; }
-  .yj-ed-op--primary { @apply border-primary bg-primary text-primary-foreground hover:text-primary-foreground hover:opacity-90; }
-  .yj-ed-op--danger { @apply border-destructive/40 bg-card text-destructive hover:border-destructive/60 hover:bg-destructive/10 hover:text-destructive; }
-  .yj-ed-op--ghost { @apply border-dashed text-muted-foreground; }
-
-  /* 抽屉条目 / 变更摘要 */
-  .yj-ed-entry { @apply relative border-b border-dashed border-border px-4 py-2.5 last:border-b-0 hover:bg-muted/40 max-md:px-3; }
-  .yj-ed-kv { @apply mr-1 inline-block rounded bg-muted px-1.5 py-[1px] text-[11px] text-secondary-foreground; }
-  .yj-ed-diff { @apply flex items-baseline gap-1.5 text-[11.5px] leading-[1.5]; }
-
-  /* 分段折叠（?tab= 直达兼容；v3 壳不再用可视折叠头，机制保留） */
-  .yj-ed-sec { @apply scroll-mt-2; }
-  .yj-ed-sechead { @apply w-full cursor-pointer select-none text-left; }
-  .yj-ed-sec[data-open="false"] > .yj-ed-secbody { @apply hidden; }
-
-  /* §150 表单改版（docs/DESIGN.md §150）：分组 + 两列网格。
-   * 字段 = 竖排 cell（标签行内联状态胶囊 + 「恢复官方值」小钮），组头青绿小标；
-   * 状态着色下沉到控件描边（已保存浅青 · 待保存橙），沉默 = 官方一致无装饰。
-   * 行标签 §94 定稿维持：只留中文名（日文字段键身份由 SCHEMA 承担，界面不再双写）。 */
-  .yj-ed-groups { @apply flex flex-col gap-4; }
-  .yj-ed-ghead { @apply mb-1.5 flex items-center gap-1.5 text-[10.5px] font-bold tracking-[1px] text-primary; }
-  .yj-ed-ghead::before { content:""; @apply h-[11px] w-[3px] flex-none rounded-full bg-primary; }
-  .yj-ed-grid2 { @apply grid grid-cols-2 gap-x-3 gap-y-2.5 max-md:grid-cols-1; }
-  .yj-ed-cell { @apply min-w-0; }
-  .yj-ed-cell--full { grid-column: 1 / -1; }
-  .yj-ed-cell-k { @apply mb-1 flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-muted-foreground; }
-  .yj-ed-cell--dry .yj-ed-in { @apply border-chart3/60; }
-  .yj-ed-cell--pin .yj-ed-in { @apply border-primary/40 bg-accent/20; }
-  .yj-ed-row-orig { @apply min-w-0 text-[11px] leading-[1.4] text-muted-foreground; }
-
-  /* 值位徽章（現役/牡/牝… 枚举只读形态，配色由调用处补既有 token） */
-  .yj-ed-vbadge { @apply inline-flex flex-none items-center rounded-full px-2 py-[2px] text-[11.5px] font-semibold leading-[1.5]; }
-
-  /* JRA 登录状态箭头链徽章（2026-10 去向调查 · 用户定稿）：渲染单一出处 = public/yj-util.js statusChain
-   * （profile 行内 + 编辑台预览共用）。落库规则：只有确认去向才写库 → 有去向徽章必是确认済，一律实线；
-   * 类名在 yj-util.js 里有字面量 → content 扫得到，可安全放进 @layer。取色全用既有 token。 */
-  .yj-stb-chain { @apply inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-1 align-middle; }
-  /* 11px + px-[5px]：档案页三列布局的值区仅 ~88px（1280 视口实测）。
-   * flex-wrap：窄列装不下「正文+小字」时小字折进框内第二行；宽屏仍单行 */
-  .yj-stb { @apply inline-flex max-w-full flex-wrap items-center gap-x-[3px] rounded-full bg-white px-[5px] py-[2px] text-[11px] font-semibold leading-[1.6]; }
-  .yj-stb-t { @apply whitespace-nowrap; }   /* 正文不断行；窄列装不下时折行的是小字 */
-  .yj-stb-d { @apply ml-[2px] text-[9.5px] font-medium opacity-80; }
-  .yj-stb-arr { @apply select-none text-[11px] font-light text-muted-foreground/50; }
-  .yj-stb--live { @apply bg-accent text-accent-foreground; }              /* 现役：沿用 profile 现状青绿实心 */
-  .yj-stb--erased { @apply bg-muted font-medium text-muted-foreground; }  /* 抹消：沿用现状灰 */
-  .yj-stb--local { @apply border-[1.5px] border-chart2 text-chart2; }
-  .yj-stb--breed { @apply border-[1.5px] border-chart3 text-chart3; }
-  .yj-stb--ride { @apply border-[1.5px] border-neutral-400 text-muted-foreground; }
-  .yj-stb--dead { @apply border-[1.5px] border-destructive text-destructive; }
-  .yj-stb--overseas { @apply border-[1.5px] border-primary text-primary; }
-  .yj-stb--sire { @apply border-[1.5px] border-chart5 text-chart5; }   /* 种马：chart5 浅青绿（海外=primary 青绿，同族不同色） */
-
-  /* 面积图/色块（profile 概览三组共用 · 仅此一页使用不抽离 §48）：
-   * squarified treemap 面积 ∝ 匹数（算法在 profile.html renderOverview 内）。
-   * .yj-tm 只管块形态（绝对定位/圆角/hover）；.yj-tm--* 是**纯色类**（只 bg+text、不带布局属性）；
-   * 类名字面量都在 profile.html → content 扫得到，@layer 安全。
-   * 配色 = 200 级低饱和浅底 + 同 hue 800/900 级深字 —— 中央/地方现役=青绿/蓝同族（现役两档）、
-   * 繁殖=橙、乘马=黄绿、JRA抹消=中性灰（去向不明=灰）、种马=紫、未登录=蓝灰（尚无记录）、海外=primary/20、
-   * 死亡=最浅灰（终点/退场=无彩色，比其他类「褪色」一档）；性别三列例外，用基本信息徽章指定色（见下方性别段注释）。 */
-  /* hover/按压（§157 交互升级）：上浮 + 阴影 + 微降亮度；active 按压回弹（触屏点按也有反馈）。
-   * transition 含 transform/box-shadow —— 块为绝对定位，transform 不与 left/top 冲突 */
-  .yj-tm { @apply absolute flex flex-col items-center justify-center overflow-hidden rounded-[6px] leading-tight transition-[filter,transform,box-shadow] duration-200 will-change-transform hover:-translate-y-0.5 hover:shadow-md hover:brightness-95 active:translate-y-0 active:shadow-sm active:brightness-90; }
-  .yj-tm-h { @apply flex-row items-center gap-x-1.5; }   /* 宽扁块横排标签：类名+数字一行（块渲染按面积选） */
-  .yj-tm-n { @apply text-[11.5px] font-semibold tracking-[.3px]; }
-  .yj-tm-v { @apply mt-0.5 text-[20px] font-bold tabular-nums; }
-  .yj-tm-v--s { @apply mt-0 text-[14px]; }
-  .yj-tm-v--xs { @apply mt-0 text-[11px]; }
-  .yj-tm-p { @apply mt-0.5 text-[11px] font-medium tabular-nums opacity-70; }   /* 概览占比行（面积差难辨，标注才读得准） */
-  .yj-tm--live { @apply bg-teal-100 text-teal-800; }
-  .yj-tm--local { @apply bg-sky-100 text-sky-800; }
-  .yj-tm--breed { @apply bg-orange-100 text-orange-800; }
-  .yj-tm--ride { @apply bg-lime-100 text-lime-800; }
-  .yj-tm--unknown { @apply bg-neutral-100 text-neutral-500; }
-  .yj-tm--sire { @apply bg-violet-100 text-violet-800; }
-  .yj-tm--dead { @apply bg-neutral-200 text-neutral-500; }
-  .yj-tm--unreg { @apply bg-slate-100 text-slate-600; }
-  .yj-tm--overseas { @apply bg-primary/10 text-primary; }
-  /* 性别三等分列（male/female/gelding）配色 = 基本信息性别徽章同款指定色（profile sexBadge 全站基准，
-   * leaderboard 名字色 / 搜索列表色条同源：牡蓝 #C9EFFE/#0B5A8C · 牝粉 #FFDBD5/#B03A30 · 骟灰 #EFEFEF/#5A5A5A）；
-   * 概览总数不占面积 → 组标题右侧 chip（text-primary），不占用色类 */
-  .yj-tile { @apply flex flex-col rounded-[10px] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0; }
-  /* 概览年份占比块 y1..y12：按年份降序位次取色（新年份插队拿 y1、其余顺移，未知年份排最后照常参与）。
-   * v1 仅 5 色且全在蓝青族（sky/indigo/cyan/blue/teal）→ 年份一多取模重色，整片蓝紫两族难分辨
-   * （kzn 9 厩年每色两现，用户定调「有几个年份就有几个颜色」）；v2 扩 12 色全 hue 铺开、冷暖交替。
-   * §171.1（2026-11-02 用户反馈「不要用饱和度太高的颜色」）：200 浅底 + 900 深字 → **100 浅底 + 700 字**，
-   * 12 色仍全异色可分辨，但整体压一档饱和度，长排卡片不再刺眼。 */
-  .yj-tm--y1 { @apply bg-sky-100 text-sky-700; }
-  .yj-tm--y2 { @apply bg-violet-100 text-violet-700; }
-  .yj-tm--y3 { @apply bg-teal-100 text-teal-700; }
-  .yj-tm--y4 { @apply bg-rose-100 text-rose-700; }
-  .yj-tm--y5 { @apply bg-amber-100 text-amber-700; }
-  .yj-tm--y6 { @apply bg-indigo-100 text-indigo-700; }
-  .yj-tm--y7 { @apply bg-lime-100 text-lime-700; }
-  .yj-tm--y8 { @apply bg-fuchsia-100 text-fuchsia-700; }
-  .yj-tm--y9 { @apply bg-cyan-100 text-cyan-700; }
-  .yj-tm--y10 { @apply bg-orange-100 text-orange-700; }
-  .yj-tm--y11 { @apply bg-emerald-100 text-emerald-700; }
-  .yj-tm--y12 { @apply bg-blue-100 text-blue-700; }
-  .yj-tm--male { @apply bg-[#C9EFFE] text-[#0B5A8C]; }
-  .yj-tm--female { @apply bg-[#FFDBD5] text-[#B03A30]; }
-  .yj-tm--gelding { @apply bg-[#EFEFEF] text-[#5A5A5A]; }
-
-  /* §158 详情页交互（profile.html 专用，类名字面量在该页 JS → content 扫得到）：
-   * 字段行点击复制（.yj-cp 行 / .yj-cp-v 值槽 / .yj-cp-ok 复制成功浮标） */
-  .yj-cp { @apply cursor-pointer transition-colors duration-150 hover:bg-muted/70; }
-  .yj-cp-v { @apply relative; }
-  .yj-cp-ok { @apply relative -top-px ml-1.5 inline-block rounded bg-accent px-1.5 py-px align-middle text-[10px] font-semibold leading-normal text-accent-foreground; animation:yjCpOk 1.2s ease both; }
-  /* 「详细数据→」箭头 hover 位移（raceSection 链接） */
-  .yj-more-arr { @apply ml-px inline-block transition-transform duration-200; }
-  .yj-more:hover .yj-more-arr { @apply translate-x-0.5; }
-
-  /* §150 照片网格（docs/DESIGN.md §150）：120px 缩略图格（首图「封面」徽标 + 序号 + 悬停 ✕）
-   * + 末尾虚线「＋」加号格（点击上传 / 外部文件拖入 / Ctrl+V 粘贴）；容器拖入高亮 = .yj-ed-extdrop。 */
-  .yj-ed-thumbs { @apply mt-2 flex list-none flex-wrap gap-2.5 p-0; }
-  .yj-ed-thumb { @apply relative m-0 flex w-[120px] flex-none flex-col overflow-hidden rounded-[10px] border border-border bg-muted/20; }
-  .yj-ed-cover { @apply absolute left-1.5 top-1.5 rounded bg-primary px-1.5 py-px text-[10px] font-semibold text-primary-foreground; }
-  .yj-ed-index { @apply absolute left-1.5 top-1.5 rounded bg-black/55 px-1.5 py-px text-[10px] font-semibold tabular-nums text-white; }
-  .yj-ed-thumb--add { border-style: dashed; }
-  .yj-ed-thumb-add { @apply flex h-full w-full cursor-pointer select-none flex-col items-center justify-center gap-1 py-5 text-muted-foreground; }
-  .yj-ed-thumb--empty { @apply w-full; }
-  .yj-ed-thumb--empty .yj-ed-thumb-add { @apply py-9; }
-  .yj-ed-extdrop { @apply rounded-xl outline-2 outline-dashed outline-offset-4 outline-primary/50; }
-  .yj-ed-extdrop .yj-ed-thumb--add { @apply border-primary bg-accent/25; }
-
-  /* §150 航迹线表单：标签胶囊流（点胶囊就地展开编辑）+ 图片小格（84×60，替换手填路径文本框）。 */
-  .yj-ed-tagpill { @apply inline-flex cursor-pointer select-none items-center gap-1.5 rounded-full border border-border bg-card py-[3px] pl-2.5 pr-1.5 text-[12px] text-foreground transition-colors hover:border-primary; }
-  .yj-ed-tagdot { @apply inline-block h-2 w-2 flex-none rounded-full; }
-  .yj-ed-tagx { @apply flex h-4 w-4 flex-none items-center justify-center rounded-full text-[10px] leading-none text-muted-foreground hover:bg-muted hover:text-destructive; }
-  .yj-ed-tlph { @apply relative block h-[60px] w-[84px] flex-none overflow-hidden rounded-lg border border-border bg-muted/20; }
-  .yj-ed-tlph img { @apply h-full w-full object-contain; }
-  .yj-ed-tlph-x { @apply absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded bg-black/55 text-[10px] leading-none text-white hover:bg-destructive; }
-  .yj-ed-tlph--empty { @apply flex items-center justify-center; }
-
-  /* 航迹线空态入口卡（v3 signature）：「引用比赛 / 自填荣誉」两张邀请卡，图标 + 标题 + 一句说明 */
-  .yj-ed-card { @apply flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-2 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary hover:bg-accent/25 disabled:cursor-not-allowed disabled:opacity-50; }
-  .yj-ed-card-ico { @apply grid h-8 w-8 flex-none place-items-center rounded-lg bg-primary/10 text-primary; }
-  .yj-ed-card-ico svg { @apply h-4 w-4; }
-  .yj-ed-card b { @apply text-[13.5px] font-bold text-foreground; }
-  .yj-ed-card span:not(.yj-ed-card-ico) { @apply text-[11.5px] leading-[1.55] text-muted-foreground; }
-
-  /* 保存条模式点 / 状态点 */
-  .yj-ed-chipdot { @apply inline-block h-[7px] w-[7px] flex-none rounded-full; }
-
-  /* 首页快捷标签（左栏顶部战绩筛选，2026-11-27）：pill + 右侧计数（小一号、淡一档）。
-   * 三个档位是嵌套关系（G1 马 ⊂ 重赏马 ⊂ 有胜），计数由 races-bundle 派生后回填。
-   * 选中态/零值态在 @layer 外（.yj-ftag.is-on / .yj-ftag--zero —— is-on 是 JS 拼接的动态类） */
-  .yj-ftag { @apply inline-flex cursor-pointer select-none items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-[3px] text-[11.5px] font-semibold leading-[1.6] text-secondary-foreground transition-[background-color,border-color,color] duration-150 hover:border-primary/45 hover:bg-primary/5 hover:text-primary active:scale-[.98]; }
-  .yj-ftag b { @apply text-[10.5px] font-bold tabular-nums text-muted-foreground; }
 }
 
 /* ---------- 等级徽章配色（.yj-g*）：必须置于 @layer 之外 ----------

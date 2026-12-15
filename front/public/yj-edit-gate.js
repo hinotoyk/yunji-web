@@ -44,7 +44,7 @@
     document.addEventListener("DOMContentLoaded", function () {
       var box = document.createElement("div");
       box.id = "yj-gate";
-      box.className = "fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-4";
+      box.className = "fixed inset-0 z-9999 flex items-center justify-center bg-black/40 p-4";
       box.innerHTML =
         '<div class="w-full max-w-sm rounded-xl border border-border bg-card p-5 shadow-xl">' +
           '<div class="mb-1 text-[15px] font-semibold">编辑台 · 已关闭</div>' +
@@ -64,7 +64,7 @@
   document.addEventListener("DOMContentLoaded", function () {
     var box = document.createElement("div");
     box.id = "yj-gate";
-    box.className = "fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-4";
+    box.className = "fixed inset-0 z-9999 flex items-center justify-center bg-black/40 p-4";
     box.innerHTML =
       '<div class="w-full max-w-sm rounded-xl border border-border bg-card p-5 shadow-xl">' +
         '<div class="mb-1 text-[15px] font-semibold">编辑页 · 需要 PAT</div>' +
@@ -74,7 +74,7 @@
           " · Contents 读写）。令牌只保存在本机浏览器，不会发往 GitHub 以外的任何地方。" +
         "</p>" +
         '<input id="yjgToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"' +
-          ' class="mb-2 w-full rounded-lg border border-input bg-background px-3 py-2 text-[13px] text-foreground outline-none transition focus:border-ring">' +
+          ' class="mb-2 w-full rounded-lg border border-input bg-background px-3 py-2 text-[13px] text-foreground outline-hidden transition focus:border-ring">' +
         '<div id="yjgMsg" class="mb-3 hidden text-[12px] leading-relaxed"></div>' +
         '<div class="flex items-center justify-end gap-2">' +
           '<a href="../index.html" class="mr-auto rounded-lg px-3 py-1.5 text-[13px] text-muted-foreground transition hover:bg-muted/60 hover:text-foreground">返回站点</a>' +

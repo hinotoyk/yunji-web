@@ -20,10 +20,10 @@
 
 ## 2. 前端架构（必须遵守，不得退回旧方式）
 
-- 架构已定：**Vite 多页构建 + Tailwind CSS v3（编译期）**。禁止手写散落 CSS / CDN 运行时 Tailwind / 无构建直接改页面。
-- 样式一律用 Tailwind utility 类；复用组件类在 `front/pages/theme.css` 的 `@layer components` 用 `@apply` 封装；不散落原生 CSS、不写死 hex（指定色块除外）。
-- 主题 token 统一在 `front/tailwind.config.js`（primary 青绿 `#0aa7a0`、shadcn Neutral 灰阶、Noto Sans SC + Geist）。
-- JS 里拼接的 Tailwind 动态类必须能被 `tailwind.config.js` 的 `content` 扫到（当前 globs 含 `./pages/**/*.js` 与 `./public/**/*.js`）。
+- 架构已定：**Vite 8 多页构建 + Tailwind CSS v4（编译期）**。禁止手写散落 CSS / CDN 运行时 Tailwind / 无构建直接改页面。
+- 样式一律用 Tailwind utility 类；复用组件类在 `front/pages/theme.css` 用 `@utility` + `@apply` 封装；不散落原生 CSS、不写死 hex（指定色块除外）。
+- 主题 token 统一在 `front/pages/theme.css` 的 `@theme` 块（`--color-*`；primary 青绿 `#0aa7a0`、shadcn Neutral 灰阶、Noto Sans SC + Geist），不再有 `tailwind.config.js`。
+- JS 里拼接的 Tailwind 动态类必须有字面量能被 v4 自动内容扫描拾取（`@utility` 只有被扫描到才输出；动态名请写成字面量表，如 `WAKU_CLS` / `MK_CLS`，或放进未分层 CSS）。
 - 共享 JS（非 module `<script>`）放 `front/public/`，由 Vite 原样拷到 `dist/` 根，页面用 `../xxx.js` 相对引用。
 - 响应式：统一 `max-md:`（768px）单断点，不要写多个碎断点。
 - i18n：日文字段/枚举 → 中文全部走 `front/public/i18n.js` 字典（`YJ.i18n.t/e/g`），**不改后端 JSON**。
@@ -41,7 +41,7 @@
 
 - **部署版本指纹探测（2026-11-23 定稿）**：`front/vite.config.js` 的 `deployVersionPlugin` 构建 `dist/version.json`（git 短 SHA）并向每个入口注入 `yj-version.js`（探测 → `YJ.cache.bust()` → reload，编辑页弹提示条不自动刷）。解决「更新后老访客 12h SWR 缓存拿旧数据」。**禁止删该插件或改探测逻辑绕过 reload**（防循环靠「先写回新 v 再刷」）；机制与四兄弟站同款说明 = `docs/DESIGN.md` §10 时间线 + `front/public/yj-version.js` 文件头。
 
-- **复用抽离（硬性约定，§48 定稿）**：公共工具（esc 等）单一出处 `front/public/yj-util.js`（`YJ.util.*`，页面薄别名，禁止复制函数体）；比赛行/徽章/格式化/格级映射一律复用 `front/public/race-rows.js`；着顺浅色三件套 JS 侧 = `race-rows.js` 的 `PLACE_BG`（CSS 侧 = theme.css `.yj-nkm*`，两处互指、改色同步）。**只有全站统一语义或 ≥3 处使用才抽离，仅 2 处不动**；收口只做等值搬移/纯删除，改后照常 build+dist 核对。theme.css `@layer components` 里**不放 JS 动态拼类名、content 无字面量的类**（会被 Tailwind 按候选裁剪，如 `.yj-g*` 必须在 @layer 之外）。细则见 `docs/DESIGN.md` §4「前端编码约定」。
+- **复用抽离（硬性约定，§48 定稿）**：公共工具（esc 等）单一出处 `front/public/yj-util.js`（`YJ.util.*`，页面薄别名，禁止复制函数体）；比赛行/徽章/格式化/格级映射一律复用 `front/public/race-rows.js`；着顺浅色三件套 JS 侧 = `race-rows.js` 的 `PLACE_BG`（CSS 侧 = theme.css `.yj-nkm*`，两处互指、改色同步）。**只有全站统一语义或 ≥3 处使用才抽离，仅 2 处不动**；收口只做等值搬移/纯删除，改后照常 build+dist 核对。theme.css 的 `@utility` / `@layer components` 里**不放 JS 动态拼类名、content 无字面量的类**（会被 Tailwind 按候选裁剪，如 `.yj-g*` 必须放未分层 CSS / `@layer` 之外）。细则见 `docs/DESIGN.md` §4「前端编码约定」。
 
 ## 3. 数据与路径
 

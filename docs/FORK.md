@@ -16,7 +16,7 @@
 ## 0. 环境与完成标准
 
 - 所有命令在**仓库根**执行（Windows 用 Git Bash）。
-- Node 18+（前端构建用 Vite 5）、Python 3.11（与 CI 一致）；**需要 `pip install requests beautifulsoup4 lxml`**——抓取层是惰性导入这三个（`scripts/core/net.py` 第 115、227 行），标准库跑不动；CI 的 workflow 本来就有这一步。
+- Node 20.19+ / 22.12+（前端构建用 Vite 8）、Python 3.11（与 CI 一致）；**需要 `pip install requests beautifulsoup4 lxml`**——抓取层是惰性导入这三个（`scripts/core/net.py` 第 115、227 行），标准库跑不动；CI 的 workflow 本来就有这一步。
 - 完成标准 = 第 4 步自检清单**每一条你都能解释**。「零 ⚠」只有同时填了 `site.repo`、非空 `domains`、至少一项 `analytics` 才可能达成；这三项留空属**合法关闭态**（编辑台关 / 统计关），必然带 ⚠，不算失败（详见 1.2）。
 
 ## 1. `config/sire.json` —— 唯一必改的文件

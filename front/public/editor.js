@@ -351,7 +351,7 @@ YJ.editor = (function () {
     var old = "";
     try { old = localStorage.getItem("yj.gh.token") || ""; } catch (e) { return ""; }
     if (!old.trim()) return "";
-    return '<div class="mt-1 text-[10.5px] leading-[1.5] text-muted-foreground">' +
+    return '<div class="mt-1 text-[10.5px] leading-normal text-muted-foreground">' +
       "检测到旧版共享键里的令牌（§105 起存储按站点隔离，未自动继承，避免把另一站仓库的 PAT 带过来）：请重新粘贴本站仓库的 PAT，旧值不再被读取。</div>";
   }
   function gh(path, opts) {
@@ -1370,12 +1370,12 @@ YJ.editor = (function () {
           (cnName ? '<span class="max-w-[46%] flex-none truncate text-[11px] text-muted-foreground">' + esc(cnName) + "</span>" : "") +
           '<span class="flex-none text-[9.5px] font-bold tracking-[.5px] text-muted-foreground">#' + esc(String(id).padStart(3, "0")) + "</span>" +
           '<span class="ml-auto flex-none text-[10px] font-semibold tabular-nums text-muted-foreground">' + keys.length + " 项</span>" +
-          (q ? "" : '<button data-savetoggle="' + esc(id) + '" class="flex-none w-5 text-[11px] leading-[1.5] text-muted-foreground transition hover:text-foreground" type="button" title="' + (open ? "收起" : "展开") + " " + esc(h ? YJ.util.mainName(h) : "#" + id) + '">' + (open ? "▾" : "▸") + "</button>") +
+          (q ? "" : '<button data-savetoggle="' + esc(id) + '" class="flex-none w-5 text-[11px] leading-normal text-muted-foreground transition hover:text-foreground" type="button" title="' + (open ? "收起" : "展开") + " " + esc(h ? YJ.util.mainName(h) : "#" + id) + '">' + (open ? "▾" : "▸") + "</button>") +
         "</div>";
       var body = open
         ? '<div class="mt-1.5 flex flex-wrap gap-y-1">' + chips + "</div>" +
-          (e._note ? '<div class="mt-1.5 text-[11px] leading-[1.5] text-muted-foreground" title="' + esc(String(e._note)) + '"><b class="yj-ed-lbl mr-1">备注</b>' + esc(noteBrief(e._note)) + "</div>" : "") +
-          (orig ? '<div class="mt-0.5 text-[11px] leading-[1.5] text-muted-foreground/80"><b class="yj-ed-lbl mr-1">原值</b>' + orig + "</div>" : "")
+          (e._note ? '<div class="mt-1.5 text-[11px] leading-normal text-muted-foreground" title="' + esc(String(e._note)) + '"><b class="yj-ed-lbl mr-1">备注</b>' + esc(noteBrief(e._note)) + "</div>" : "") +
+          (orig ? '<div class="mt-0.5 text-[11px] leading-normal text-muted-foreground/80"><b class="yj-ed-lbl mr-1">原值</b>' + orig + "</div>" : "")
         : "";
       return '<div class="yj-ed-entry' + (cur ? " bg-accent/45" : "") + '">' + head + body + "</div>";
     }).join("");
@@ -2628,7 +2628,7 @@ YJ.editor = (function () {
         '<svg class="ml-1 h-3.5 w-3.5 flex-none text-muted-foreground transition-transform' + (st.open ? " rotate-180" : "") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>' +
       "</button>" +
       (st.open
-        ? '<div class="mt-1 overflow-hidden rounded-lg border border-border bg-card shadow-sm">' +
+        ? '<div class="mt-1 overflow-hidden rounded-lg border border-border bg-card shadow-xs">' +
             '<div class="border-b border-border p-1.5">' +
               '<input data-rpq="1" value="' + esc(st.q) + '" class="' + INPUT + ' h-8" autocomplete="off" placeholder="搜索赛事名 / 马场 / 着顺…">' +
             "</div>" +
@@ -2924,7 +2924,7 @@ YJ.editor = (function () {
           '<button data-discard="' + esc(id) + '" class="' + BTN_DANGER + ' ml-auto flex-none" type="button">放弃</button>' +
         "</div>" +
         (chips.length ? '<div class="mt-1.5 flex flex-wrap gap-y-1">' + chips.join("") + "</div>" : "") +
-        (e._note ? '<div class="mt-1.5 text-[11px] leading-[1.5] text-muted-foreground" title="' + esc(String(e._note)) + '"><b class="yj-ed-lbl mr-1">备注</b>' + esc(noteBrief(e._note)) + "</div>" : "") +
+        (e._note ? '<div class="mt-1.5 text-[11px] leading-normal text-muted-foreground" title="' + esc(String(e._note)) + '"><b class="yj-ed-lbl mr-1">备注</b>' + esc(noteBrief(e._note)) + "</div>" : "") +
         "</div>";
     });
     if (d.vid && Object.keys(d.vid).length) {
@@ -3015,7 +3015,7 @@ YJ.editor = (function () {
                 (token ? '<button id="ghTokenClear" class="' + BTN_DANGER + '" type="button">清除</button>' : "") +
               "</div>" +
               ((state.gh && state.gh.msg) ? '<div class="mt-1 text-[11px] ' + (state.gh.msgOk ? "text-primary" : "text-destructive") + '">' + esc(state.gh.msg) + "</div>" : "") +
-              '<div class="mt-1 text-[10.5px] leading-[1.5] text-muted-foreground">token 只存本浏览器 localStorage，提交动作 = 你本人在 GitHub 上的操作；提交后 push main 自动触发 CI。</div>' +
+              '<div class="mt-1 text-[10.5px] leading-normal text-muted-foreground">token 只存本浏览器 localStorage，提交动作 = 你本人在 GitHub 上的操作；提交后 push main 自动触发 CI。</div>' +
               legacyTokenNote() +
             "</div>"
           : "") +
@@ -3048,7 +3048,7 @@ YJ.editor = (function () {
      * 「还没提交」与「已线上生效」。加 3px 左色条后与行级色系语言对齐：
      *   未提交 = chart3 橙（同 .yj-ed-state--dry / .yj-ed-row--dry）
      *   已保存 = primary 青绿（同 .yj-ed-state--pin / .yj-ed-row--pin） */
-    return '<div class="rounded-[14px] border border-border border-l-[3px] border-l-chart3 bg-card p-5 shadow-sm max-md:p-4">' +
+    return '<div class="rounded-[14px] border border-border border-l-[3px] border-l-chart3 bg-card p-5 shadow-xs max-md:p-4">' +
         '<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">' +
           '<span class="text-[13px] font-bold">未提交草稿</span>' +
           '<span class="' + TIP + '">各编辑页的改动都在这里攒着 · 「提交到 GitHub」一次性原子生效</span>' +
@@ -3059,7 +3059,7 @@ YJ.editor = (function () {
             : '<div class="py-2 text-[12px] leading-[1.7] text-muted-foreground">草稿箱是空的。在基本信息 / 航迹线页里改字段 / 图片 / 时间线都会自动进这里，攒够一次性提交。</div>') +
         "</div>" +
       "</div>" +
-      '<div class="mt-3 rounded-[14px] border border-border border-l-[3px] border-l-primary bg-card p-5 shadow-sm max-md:p-4">' +
+      '<div class="mt-3 rounded-[14px] border border-border border-l-[3px] border-l-primary bg-card p-5 shadow-xs max-md:p-4">' +
         '<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">' +
           '<span class="text-[13px] font-bold">已保存人工维护值</span>' +
           '<span class="' + TIP + '">线上生效中（不被自动更新覆盖；已叠加本浏览器未提交草稿）</span>' +

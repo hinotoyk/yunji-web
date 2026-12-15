@@ -219,11 +219,11 @@ function avatarHTML(photo){
   if(Array.isArray(photo)) list=photo.slice();
   else if(typeof photo==="string" && photo) list=[photo];
   list=list.filter(function(p){return p;});
-  var wrap='relative flex min-h-[340px] min-w-0 flex-1 items-center justify-center overflow-hidden rounded-[14px] border border-border bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 max-md:h-[240px] max-md:min-h-0 max-md:flex-none max-md:w-full';
+  var wrap='relative flex min-h-[340px] min-w-0 flex-1 items-center justify-center overflow-hidden rounded-[14px] border border-border bg-muted/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/60 max-md:h-[240px] max-md:min-h-0 max-md:flex-none max-md:w-full';
   if(!list.length) return '<div class="'+wrap+'"><span class="text-[64px] text-muted-foreground opacity-50">🐎</span></div>';
   list=list.map(function(p){ return (String(p).indexOf("data/")===0) ? YJ_DATA.url(p) : p; });
   /* 放大入口（§149.3）：点击交外壳灯箱（YJ.lightbox）全屏查看，样式 = 相册浮层同款暗玻璃圆钮 */
-  var zoomBtn='<button type="button" aria-label="放大查看" title="放大查看" class="pav-zoom absolute bottom-2.5 right-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/35 text-white opacity-0 shadow-lg ring-1 ring-white/25 backdrop-blur-md transition-all duration-200 hover:scale-110 hover:bg-black/55 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 active:scale-95 group-hover:opacity-100 max-md:opacity-100 cursor-pointer select-none">'+
+  var zoomBtn='<button type="button" aria-label="放大查看" title="放大查看" class="pav-zoom absolute bottom-2.5 right-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/35 text-white opacity-0 shadow-lg ring-1 ring-white/25 backdrop-blur-md transition-all duration-200 hover:scale-110 hover:bg-black/55 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/70 active:scale-95 group-hover:opacity-100 max-md:opacity-100 cursor-pointer select-none">'+
     '<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg></button>';
   /* 图片标记统一走 YJ.ui.img：loading=lazy + decoding=async + 写死占位尺寸（防 CLS）。
    * 占位盒由上面的 wrap（min-h-[340px] / mb 240px）承担，width/height 给的是库内实拍比例 1108×1477，
@@ -240,11 +240,11 @@ function avatarHTML(photo){
    * 箭头 PC 默认半隐、悬停相册浮现（group-hover；mb 无 hover 常显）；底部渐变暗部承托圆点。 */
   var imgCls='pav-img absolute inset-0 h-full w-full object-contain transition-opacity duration-300';
   var navBtn=function(dir,glyphPath,label){
-    return '<button type="button" aria-label="'+label+'" title="'+label+'" class="pav-nav pav-'+dir+' absolute top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white opacity-0 shadow-lg ring-1 ring-white/25 backdrop-blur-md transition-all duration-200 hover:scale-110 hover:bg-black/55 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 active:scale-95 group-hover:opacity-100 max-md:opacity-100 cursor-pointer select-none '+(dir==='prev'?'left-2.5':'right-2.5')+'">'+
+    return '<button type="button" aria-label="'+label+'" title="'+label+'" class="pav-nav pav-'+dir+' absolute top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white opacity-0 shadow-lg ring-1 ring-white/25 backdrop-blur-md transition-all duration-200 hover:scale-110 hover:bg-black/55 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/70 active:scale-95 group-hover:opacity-100 max-md:opacity-100 cursor-pointer select-none '+(dir==='prev'?'left-2.5':'right-2.5')+'">'+
       '<svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+glyphPath+'"/></svg></button>';
   };
   var dots = list.length<=8
-    ? '<div class="pointer-events-none absolute inset-x-0 bottom-0 z-[5] h-16 bg-gradient-to-t from-black/40 to-transparent max-md:h-12" aria-hidden="true"></div>'+
+    ? '<div class="pointer-events-none absolute inset-x-0 bottom-0 z-5 h-16 bg-linear-to-t from-black/40 to-transparent max-md:h-12" aria-hidden="true"></div>'+
       '<div class="pav-dots absolute bottom-3.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5" aria-hidden="true">'+
       list.map(function(_,i){ return '<i data-dot="'+i+'" class="h-1.5 w-1.5 rounded-full bg-white/50 shadow-md transition-all duration-200'+(i===0?' w-4 bg-white':'')+'"></i>'; }).join("")+'</div>'
     : '';
@@ -1097,7 +1097,7 @@ function render(h){
   };
   /* §158 着顺构成条：1着/2着/3着/着外 分段（段色=出走表着顺徽章同款 .yj-no1-3：
    * 1着黄 #ffef7f / 2着蓝 #cbdeff / 3着橙 #efc79f，着外灰；段宽 ∝ 匹数，
-   * flex-grow 铺排；逐段 title = 悬停说明；未出赛不渲染。段类名字面量在此 → content 扫得到） */
+   * grow 铺排；逐段 title = 悬停说明；未出赛不渲染。段类名字面量在此 → content 扫得到） */
   var recBar='';
   if(!isNR){
     recBar='<span class="yj-ov-bar" role="img" aria-label="着顺构成条">'+

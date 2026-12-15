@@ -802,7 +802,7 @@ function syncEdges() {
  *        embed/sire-rank-chart.js（window.JBIS_RANK_EMBED，只画图不 fetch 不写存储）。
  * 本节口径 = JBIS 榜单（賞金・全般・万円），与页面工具条（basic.json 口径）相互独立。 */
 var SRK = { dim: "g23", div: "central" };   /* 默认 = 23年世代・中央（首产世代，2026-10-27 与用户定稿） */
-/* 图表色 = tailwind.config chart1/chart2 对齐值：主题未发 CSS 变量（chart2 键无连字符），
+/* 图表色 = theme.css @theme 的 `--color-chart1/2` 对齐值（token 名无连字符），
  * SVG 属性与图例拿不到 var(--*)，页面内单一定义、图例与组件入参同源（组件默认回退值与此一致）。 */
 var SRK_COLORS = { prize: "#0aa7a0", rank: "#0f8fd6" };
 function srkLegend() {   /* v1.3.0 定稿：名次副图去除，名次 = 跳增标注内嵌（+金额（N位））与 tooltip */

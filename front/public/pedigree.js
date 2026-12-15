@@ -150,7 +150,7 @@ YJ.pedigree = (function () {
   /* 弹窗 */
   function openModal(ped, title) {
     var ov = document.createElement("div");
-    ov.className = "pg-overlay fixed inset-0 z-[200] flex items-center justify-center bg-black/40 p-4";
+    ov.className = "pg-overlay fixed inset-0 z-200 flex items-center justify-center bg-black/40 p-4";
     ov.innerHTML =
       '<div class="pg-modal flex max-h-[96vh] max-w-[98vw] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[0_20px_60px_rgba(0,0,0,.25)]">' +
         '<div class="flex items-center justify-between border-b border-border px-4 py-3">' +
@@ -162,8 +162,8 @@ YJ.pedigree = (function () {
          * 可横滚时（宽>视口）mb 才显示「左右滑动」提示条，PC 网格不超宽全部不出现 */
         '<div class="pg-modal-wrap relative flex min-h-0 flex-1 flex-col">' +
           '<div class="pg-modal-body min-h-0 min-w-0 max-w-[96vw] flex-1 overflow-auto p-3.5 max-md:p-2.5">' + fullHTML(ped) + '</div>' +
-          '<div class="pg-fade pg-fade-l pointer-events-none absolute inset-y-0 left-0 w-7 bg-gradient-to-r from-black/10 to-transparent opacity-0 transition-opacity duration-200"></div>' +
-          '<div class="pg-fade pg-fade-r pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-black/10 to-transparent opacity-0 transition-opacity duration-200"></div>' +
+          '<div class="pg-fade pg-fade-l pointer-events-none absolute inset-y-0 left-0 w-7 bg-linear-to-r from-black/10 to-transparent opacity-0 transition-opacity duration-200"></div>' +
+          '<div class="pg-fade pg-fade-r pointer-events-none absolute inset-y-0 right-0 w-7 bg-linear-to-l from-black/10 to-transparent opacity-0 transition-opacity duration-200"></div>' +
         '</div>' +
         '<div class="pg-hint hidden max-md:flex items-center justify-center gap-1 pb-2 pt-0.5 text-[11px] text-muted-foreground">' +
           '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>' +

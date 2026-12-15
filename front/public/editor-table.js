@@ -977,7 +977,7 @@ YJ.editorTable = (function () {
       inp.type = "text"; inp.value = old;
       if (c.k === "出走馬名" && r._st === "new" && els.nameList) inp.setAttribute("list", "et-name-list");
     }
-    inp.className = "absolute left-0 top-0 h-full w-full min-w-0 rounded-[2px] border border-primary bg-background px-1 py-0 text-[12px] outline-none z-10" +
+    inp.className = "absolute left-0 top-0 h-full w-full min-w-0 rounded-[2px] border border-primary bg-background px-1 py-0 text-[12px] outline-hidden z-10" +
       (c.num ? " text-right tabular-nums" : "");
     td.appendChild(inp); inp.focus();
     if (inp.select) inp.select();
@@ -1111,7 +1111,7 @@ YJ.editorTable = (function () {
     }).join("");
     var ov = document.createElement("div");
     ov.id = "yj-paste-ov";
-    ov.className = "fixed inset-0 z-[80] flex items-center justify-center bg-black/30";
+    ov.className = "fixed inset-0 z-80 flex items-center justify-center bg-black/30";
     ov.innerHTML = '<div class="w-[560px] max-w-[92vw] rounded-xl border border-border bg-card p-4 shadow-lg">' +
       '<div class="text-[13.5px] font-bold text-foreground">粘贴导入预览</div>' +
       '<div class="mt-1 text-[11.5px] text-muted-foreground">解析到 <b class="text-foreground">' + grid.length + "</b> 行，按当前可见列序写入新增行（提交「到 GitHub」后才落库）。</div>" +
@@ -1218,7 +1218,7 @@ YJ.editorTable = (function () {
     $all("button", els.sheets).forEach(function (x) {
       var on = x.getAttribute("data-sheet") === sheet;
       x.className = TAB_BASE + (on
-        ? "bg-card text-foreground shadow-sm"
+        ? "bg-card text-foreground shadow-xs"
         : "text-muted-foreground hover:text-foreground");
     });
     S.cur = null; S.editing = null;
@@ -1380,7 +1380,7 @@ YJ.editorTable = (function () {
    * 页面常驻 iframe（外壳 / 预览面板），原生全屏受 allowfullscreen 权限链约束，
    * 内嵌环境一点就没反应。改为把表格卡 fixed inset-0 盖满视口：任何环境都生效。
    * 全屏态 = 工具条 + 表格 + 行数脚注；保存条让位（ESC / 按钮退出后提交）。 */
-  var FS_ADD = ["fixed", "inset-0", "z-[70]", "mt-0", "rounded-none", "shadow-lg", "overflow-auto"];
+  var FS_ADD = ["fixed", "inset-0", "z-70", "mt-0", "rounded-none", "shadow-lg", "overflow-auto"];
   var FS_DEL = ["mt-3", "rounded-[14px]"];
   function fsEnter() {
     if (S.fs || !els.fsTarget) return;

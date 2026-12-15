@@ -41,10 +41,10 @@
 
 | 项 | 决策 |
 |---|---|
-| **构建** | **Vite 5 多页**（`front/` 源 → `dist/`），`base:'./'` 可部署任意子目录；**入口清单由 `front/pages/*.html` 目录派生**（删页面文件不会炸 build） |
-| **样式** | **Tailwind v3 编译期**：utility 为主，共享组件类在 `pages/theme.css` 的 `@layer components` 用 `@apply`；禁止散落原生 CSS / CDN 运行时 Tailwind |
-| **主题 token** | `tailwind.config.js`：primary 青绿 `#0aa7a0`、shadcn Neutral 灰阶、Noto Sans SC + Geist；不写死 hex（指定色块除外） |
-| **JS 动态类** | 拼接的 Tailwind 类必须被 `content` 扫到；`.yj-g*` 这类 JS 拼类名必须放 `@layer` 之外（放里面会被按候选裁剪） |
+| **构建** | **Vite 8 多页**（`front/` 源 → `dist/`，Rolldown 内核），`base:'./'` 可部署任意子目录；**入口清单由 `front/pages/*.html` 目录派生**（删页面文件不会炸 build） |
+| **样式** | **Tailwind v4 编译期**（`@tailwindcss/postcss`）：utility 为主，共享组件类在 `pages/theme.css` 用 `@utility` + `@apply`（元素限定规则留在 `@layer components`）；禁止散落原生 CSS / CDN 运行时 Tailwind |
+| **主题 token** | `pages/theme.css` 的 `@theme` 块（CSS-first，`--color-*` / `--spacing-*` / `--font-sans` / `--radius`）：primary 青绿 `#0aa7a0`、shadcn Neutral 灰阶、Noto Sans SC + Geist；不写死 hex（指定色块除外） |
+| **JS 动态类** | 拼接的 Tailwind 类必须有字面量被 v4 自动内容扫描拾取（`@utility` 按候选输出）；`.yj-g*` 这类 JS 拼类名必须放 `@layer` 之外（未分层 CSS 原样透传，不会被裁） |
 | **共享 JS** | 放 `front/public/`，Vite 原样拷到 `dist/` 根，页面 `../xxx.js` 引用；**版本戳由构建期插件自动打内容哈希**，页面源码禁止手写 `?v=` |
 | **数据路径** | 一律 `YJ_DATA.url()`（`public/data-config.js` 唯一映射点，`prefix:'..'`）；改数据目录只改该文件 |
 | **数据缓存** | 一律走 `public/yj-cache.js`（`YJ.cache.fetch(name[,opts])`）：注册表按产物给 TTL（默认 12h，10min 新鲜期 0 请求 + SWR）；桶名带站点前缀（`site.id`），**删被引用的数据文件必须同轮 bump 桶版本** |
@@ -63,7 +63,7 @@
 1. **公共工具单一出处**：`public/yj-util.js`（`YJ.util.*`），页面只写薄别名，禁止复制函数体。
 2. **业务语义组件单一出处**：比赛行 / 徽章 / 格式化（`gradeBadge/placeBadge/ninki*/G/GLABEL/weightOf/venueR…`）一律复用 `public/race-rows.js`，禁止本地重写映射表或徽章 HTML。
 3. **数据语义色单一出处**：见 §3 末尾「着顺浅色三件套」。
-4. **组件样式进 theme.css**：≥3 页共用或全站统一的样式 → `@layer components` + `@apply`；但**类名靠 JS 动态拼接、content 里没有字面量的类必须放 @layer 之外**。
+4. **组件样式进 theme.css**：≥3 页共用或全站统一的样式 → `@utility` + `@apply`（元素限定规则留在 `@layer components`）；但**类名靠 JS 动态拼接、content 里没有字面量的类必须放 @layer 之外**。
 5. **收录门槛**：抽离前先 grep —— **全站统一语义或 ≥3 处使用**才收口；仅 2 处且行为有分叉的不动（反例：`#page.embed`）。
 6. **零影响红线**：复用收口只做等值搬移 / 纯删除；改完必跑 `npm run build` 并核对 dist（新类在、旧类无、`dist/data/basic.json` 存在）。
 7. **改完必须构建验证**：每次改样式/类名后 build，再去 `dist/assets/theme-*.css` 搜类名确认真编译进去（编译期框架最大的坑：改了类没编译 → 页面无变化）。快速迭代可 `COPY_DATA=skip npm run build`。

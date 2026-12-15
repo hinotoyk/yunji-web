@@ -17,7 +17,7 @@ YJ.selector = (function () {
 
   /* 色块配色（定稿值） */
   var NB = {
-    jp:  'bg-[#E0F5F4] text-[#0B6B64]',
+    jp:  'bg-[#E0F5F4] text-accent-foreground',
     en:  'bg-[#E4F0FC] text-[#0F7FD0]',
     hk:  'bg-[#FFF0E0] text-[#B25E10]',
     zh:  'bg-[#EFEAFB] text-[#6D4FC4]',
@@ -228,7 +228,7 @@ YJ.selector = (function () {
         '<div class="box flex items-center gap-2.5 rounded-[10px] border border-input bg-card transition-[border-color,box-shadow] duration-150 hover:border-border/60 focus-within:border-primary focus-within:shadow-[0_0_0_3px_rgba(10,167,160,.16),0_2px_8px_rgba(0,0,0,.04)] ' +
           (compact ? 'h-[26px] px-2' : 'h-[46px] px-3.5 max-md:h-[42px] max-md:px-3') + '">' +
           (compact ? '' : ICON) +
-          '<input type="text" placeholder="' + placeholder + '" autocomplete="off" class="min-w-0 flex-1 border-none bg-transparent text-foreground outline-none ' +
+          '<input type="text" placeholder="' + placeholder + '" autocomplete="off" class="min-w-0 flex-1 border-none bg-transparent text-foreground outline-hidden ' +
             (compact ? 'text-[12px] placeholder:text-[11.5px] placeholder:text-muted-foreground/65' : 'text-[13.5px] placeholder:text-[12.5px] placeholder:text-muted-foreground/65 max-md:text-[13px]') + '">' +
           (compact ? '' : '<span class="cnt flex-none rounded-full bg-muted/60 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground transition-colors duration-100 max-md:px-2"></span>') +
           (compact ? '' : '<button class="clear hidden w-[22px] h-[22px] flex-none cursor-pointer rounded-md border-none bg-muted text-[12px] leading-none text-muted-foreground hover:bg-muted/80 hover:text-foreground" type="button" aria-label="清空">✕</button>') +
@@ -238,7 +238,7 @@ YJ.selector = (function () {
              * h-full 容器里撑满剩余高度；但 mb 端 .yj-sel 是 h-auto，flex-basis:0 + min-h-0 会让
              * 列表高度算成 0 → 搜索框下面直接是详情、马名列表整个消失。flex-none 改为按内容高，
              * 再由 max-h-[45vh] + overflow-y-auto 兜住，列表恢复正常显示且不会把详情推太远。 */
-            ? 'mt-1.5 min-h-0 flex-1 overflow-y-auto rounded-xl border border-border bg-card shadow-sm max-md:flex-none max-md:max-h-[45vh]'
+            ? 'mt-1.5 min-h-0 flex-1 overflow-y-auto rounded-xl border border-border bg-card shadow-xs max-md:flex-none max-md:max-h-[45vh]'
             : 'absolute left-0 right-0 top-[calc(100%+6px)] z-50 hidden ' + (compact ? 'max-h-[250px]' : 'max-h-[360px]') + ' overflow-y-auto rounded-xl border border-border bg-card shadow-[0_16px_40px_rgba(0,0,0,.12),0_4px_12px_rgba(0,0,0,.05)]')
           + '"></div>' +
       '</div>';
