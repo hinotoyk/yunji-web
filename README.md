@@ -145,7 +145,7 @@
 
 ## 维护与排障
 
-日常三条自动线，人工只在失败时介入：`update-data`（每日 06:00 全量对账）→ 串联 `status`（登録状态）与 `video-task`（B 站回放匹配）；`update-day`（每日 21:00 跑 `--day auto`：从库内最新日付的次日逐日探测 netkeiba 到今天，赛日全扫——GitHub cron 延迟跨日也不会漏抓）。
+日常三条自动线，人工只在失败时介入：`update-data`（每日 06:00 全量对账）→ 串联 `status`（登録状态）与 `video-task`（B 站回放匹配）；`update-day`（每日 21:00 跑 `--day auto`：从库内最新日付的次日逐日探测 netkeiba 到今天，赛日全扫——GitHub cron 延迟跨日也不会漏抓；窗口还会固定回溯重扫昨天+今天，兜住「跑早了只抓到前几场」的残缺日，2026-12-15 阪神JF 缺席事故后补）。
 
 手动触发 `update-day`（Actions → update-day → Run workflow）三个入参：`dates`（逗号分隔多天，留空 = auto）、`jra_only`、`min_age`。**`min_age` 是速览记录转正的等待天数**：留空 = 2 天（`日付 ≤ 今天−2`）；db 已收录时填 `1` 可提前一天把速览换成 db 记录（2026-12-01 实测 db 滞后降到 1 天，不填 1 就要多等一天）。
 
@@ -157,7 +157,7 @@
 | `python run_update.py --basic` | 新马对账建档 + 补缺 + 合并 |
 | `python run_update.py --races [--since N]` | 详情判变 + 成绩增量 + 台账海外 + 合并 |
 | `python run_update.py --day 20261020[,20261021]` | 按天更新：SP 页当天落**速览**（只展示、不进统计）+ 旧速览转正式（db 记录整条替换，幂等） |
-| `python run_update.py --day auto` | 漏赛日检测 + 按天更新：库内最新日付+1 逐日探测到今天，赛日全扫（CI 每日用这条） |
+| `python run_update.py --day auto` | 漏赛日检测 + 按天更新：库内最新日付+1 逐日探测到今天，赛日全扫；并固定回溯重扫昨天+今天（`fetch_day.AUTO_RESCAN_TAIL_DAYS`，幂等去重），防跑早了漏后几场（CI 每日用这条） |
 | `python run_update.py --promote [--days N]` | 只转正：把仍是 `速览: sp` 的记录抓一次成绩页 → merge **整条换成 db 记录**（平时由 `--day` 自动带上；`--fill` 为旧名仍可用） |
 | `python run_update.py --repair-sp` | SP 结果页回填：按 race_id **回源一次**，一次全取该页独有的列 —— `条件記号` 组 / `馬身` / `コース`（只补缺失，不覆盖）；加 `--include-preview` 连 `速览` 记录一起补（默认跳过）。旧 `--repair-course` / `--repair-marks` / `--repair-margin` 为同义别名 |
 | `python run_update.py --check [--fix]` | 一致性校验（附「数据体检」报告，不阻断流程） |

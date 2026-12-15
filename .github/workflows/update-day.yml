@@ -2,6 +2,8 @@ name: update-day
 
 # 数据快速更新（按天）：每天北京时间 21:00 跑 auto 漏赛日检测（库内最新日付+1 探测到今天，
 # 赛日全扫）——不依赖「当天」的字面取值，GitHub cron 延迟跨日也不会漏抓（2026-11-25 事故教训）。
+# auto 窗口还会固定回溯重扫昨天+今天（脚本内 AUTO_RESCAN_TAIL_DAYS）：跑早了只抓到当天前几场时
+# （12-13 阪神JF 缺席事故），次日自动重扫补齐。
 # 与 update-data.yml（每天北京 06:00，全量 CI）并存：本任务用 --day 快速补当天，06:00 CI 继续做全量判变+校验；
 # 两者落库按 race_id/馬名+日付 幂等去重，互不覆盖。
 # 前置要求：仓库 Settings → Actions → Workflow permissions → 勾选 "Read and write permissions"

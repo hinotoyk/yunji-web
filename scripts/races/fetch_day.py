@@ -40,12 +40,19 @@
     python fetch_day.py 20261017 --from-db      # 应急：改走 db 马匹成绩页取值（会等 db 滞后）
     python fetch_day.py auto --no-names         # 跳过骑手/调教师人物页（快，名字为 SP 简名）
 
-漏赛日检测（auto，2026-11-25 事故催生）：
+漏赛日检测（auto，2026-11-25 事故催生；2026-12-15 加尾部重扫）：
   cron 定时 UTC 13:00（北京 21:00）取「当天」，但 GitHub 调度延迟跨过北京午夜后
   `date +%Y%m%d` 取到次日 → 该抓的日子被静默跳过（11-22/23 两天全漏）。auto 模式在
   跑之前先检测：从库内 races/*.json 最大日付的**次日**逐日探测 payback 日期页（每域名
   每天 1 个请求），能解析到会场/场次 = 赛日，纳入扫描；探测异常的日子保守纳入
   （宁可多扫不可漏，merge_races 幂等去重兜底）。多跑无害，漏跑致命。
+
+  ⚠ 尾部重扫（AUTO_RESCAN_TAIL_DAYS，2026-12-15 阪神JF 缺席事故催生）：窗口起点还会
+  回溯到「今天 − AUTO_RESCAN_TAIL_DAYS」，即**每天至少重扫昨天+今天**——哪怕库里最大
+  日付已经等于昨天/今天。12-13 的 --day 在日本时间 14:09 跑（当天下午场次中途），
+  payback 只枚举到已跑完的 R1~R8，阪神 11R（阪神JF）没进扫描列表；旧 auto 从「最大
+  日付+1」起步，12-13 已算抓过、永不回头补，整场缺席。重扫幂等（merge_races 双键去重、
+  build_from_sp 跳过同键），多跑无害。
 """
 import argparse
 import json
@@ -67,6 +74,7 @@ NAR_PB = "https://nar.netkeiba.com/top/payback_list.html?kaisai_date={d}"
 JRA_PB_BASE = "https://race.netkeiba.com/top/payback_list.html"
 NAR_PB_BASE = "https://nar.netkeiba.com/top/payback_list.html"
 RACEID_RE = re.compile(r"race_id=([0-9A-Za-z]+)")
+AUTO_RESCAN_TAIL_DAYS = 1        # auto 窗口固定回溯重扫的天数（1 = 至少重扫昨天+今天）
 HORSE_RE = re.compile(r"/horse/(\d+)")
 KAISAI_RE = re.compile(r"kaisai_id=(\d+)&kaisai_date=(\d{8})")
 
@@ -195,12 +203,19 @@ def probe_race_day(date8, include_nar=True):
 def detect_missing_days(lookback_days=7, include_nar=True):
     """漏赛日检测：从库内最大日付的**次日**逐日探测到今天（北京时区，含），
     返回其中赛日/未知日的 YYYYMMDD 列表。库内无数据时回退最近 lookback_days 天
-    （防止极端空库把扫描窗口无限拉长）。"""
+    （防止极端空库把扫描窗口无限拉长）。
+    起点再与「今天 − AUTO_RESCAN_TAIL_DAYS」取更早者：强制重扫尾部，兜住「跑早了只抓到
+    前几场」的残缺日（见文件头 2026-12-15 阪神JF 事故）。"""
     today = datetime.now(timezone(timedelta(hours=8)))          # 北京时区（与 workflow 口径一致）
     latest = max_race_date()
     if latest:
         start = datetime.strptime(latest, "%Y-%m-%d").replace(tzinfo=timezone(timedelta(hours=8))) + timedelta(days=1)
-        print(f"◈ 漏赛日检测：库内最新日付={latest}，探测 {start:%Y-%m-%d} ~ {today:%Y-%m-%d} …")
+        rescan = today.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=AUTO_RESCAN_TAIL_DAYS)
+        if rescan < start:
+            print(f"◈ 漏赛日检测：库内最新日付={latest}，探测起点 {start:%Y-%m-%d} → 尾部重扫回溯到 {rescan:%Y-%m-%d} …")
+            start = rescan
+        else:
+            print(f"◈ 漏赛日检测：库内最新日付={latest}，探测 {start:%Y-%m-%d} ~ {today:%Y-%m-%d} …")
     else:
         start = (today - timedelta(days=lookback_days)).replace(hour=0, minute=0, second=0, microsecond=0)
         print(f"◈ 漏赛日检测：库内无日付，回退探测最近 {lookback_days} 天 …")
