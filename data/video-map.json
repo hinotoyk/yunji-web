@@ -1,15 +1,15 @@
 {
  "_meta": {
   "schema": "video-map/v2",
-  "updated": "2026-12-15 02:33:34",
+  "updated": "2026-12-15 16:28:49",
   "mid": 3493136521235298,
-  "auto": 121,
+  "auto": 122,
   "manual": 4,
-  "unmatched": 89,
+  "unmatched": 88,
   "multi_p": 4,
   "suspect": 0,
   "match_how": {
-   "精确": 121
+   "精确": 122
   }
  },
  "videos": {
@@ -1396,6 +1396,18 @@
     "bvid": "BV1rdCgzoEdv",
     "url": "https://www.bilibili.com/video/BV1rdCgzoEdv/",
     "title": "12月6日 阪神6R 2岁新马 サンライズレガシー 1人气1着",
+    "video_title": "",
+    "page": 1,
+    "subtitle": false,
+    "match": "auto"
+   }
+  ],
+  "race:202609050312": [
+   {
+    "source": "bilibili",
+    "bvid": "BV15nycz9E5m",
+    "url": "https://www.bilibili.com/video/BV15nycz9E5m/",
+    "title": "12月12日 阪神12R 3岁以上2胜Class コニーアイランド 2人气1着",
     "video_title": "",
     "page": 1,
     "subtitle": false,
