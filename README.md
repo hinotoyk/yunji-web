@@ -161,6 +161,9 @@
 | `python run_update.py --promote [--days N]` | 只转正：把仍是 `速览: sp` 的记录抓一次成绩页 → merge **整条换成 db 记录**（平时由 `--day` 自动带上；`--fill` 为旧名仍可用） |
 | `python run_update.py --repair-sp` | SP 结果页回填：按 race_id **回源一次**，一次全取该页独有的列 —— `条件記号` 组 / `馬身` / `コース`（只补缺失，不覆盖）；加 `--include-preview` 连 `速览` 记录一起补（默认跳过）。旧 `--repair-course` / `--repair-marks` / `--repair-margin` 为同义别名 |
 | `python run_update.py --check [--fix]` | 一致性校验（附「数据体检」报告，不阻断流程） |
+| `python scripts/check_nk.py [--full]` | **netkeiba 对账（本地，只依赖 netkeiba）**：默认按日跑 `db.netkeiba.com/race/list/YYYYMMDD/` 赛程表 → 赛果页，核对本站种马产驹有没有漏抓 / 结果不一致 / 未建档马（默认 **2026-12-01** 起，`--from/--to` 指定区间）；`--full [--to 2026-12-01]` 走马匹成绩页做全历史基线（`--horse 37` 可抽检）；`--refresh` 忽略缓存、`--cache-dir` 两站共用缓存省请求 |
+
+> `--check` 是**本站自洽**校验（basic 通算成績 vs races 文件）——两边一起没刷新时会一致地旧，发现不了漏抓（12-12 コニーアイランド事故）。`scripts/check_nk.py` 直接回源 netkeiba 补这个盲区（不依赖 racing-calendar 等兄弟仓）：目标线 = `config/sire.json` 种马产驹列表（`sire.netkeiba_id` × `progeny_years`）∪ 本站 `basic.nk_id`；漏抓 / 结果不一致 / 未建档马 → 退出码 1；速览未转正 / 无赛果表跳过只提示（⚠ 不计失败）。依赖 `requests/bs4/lxml`，用抓取管线同一个 Python 跑；解析缓存写 `data/_tmp/check_nk_cache/`（gitignore）。
 
 **被限流时 run 会变红（红但不拦）**：`update-data` / `update-day` 末尾都有一步「风控体检」（`python scripts/run_health.py --fail`）—— 域级熔断（某域连续 3 次被拒）或抓取失败率 > 10% 时退出码 1，把 run 标红；**数据在这之前已经提交并部署**，所以红 ≠ 数据坏，只是「这轮是半份数据，漏抓的马次日判变会自动补」。本地随时可跑 `python scripts/run_health.py` 看当轮体检（默认按报告生成时间倒推 6h 的窗口）。
 ⚠ 连带效应（2026-12-07 已解除）：`status` / `video-task` 原本只在 `update-data` **成功**结束时触发，红一次就当天不跑（studbook.jp 对 CI 出口 IP 长期 403 → 每天必红 → 连停 4 天）。现在改成「跑完就跑、只排除取消」（`conclusion != 'cancelled'`），红只代表「这轮是半份数据」，不再连带停掉日频任务。

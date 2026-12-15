@@ -119,10 +119,12 @@ def fetch_list_all(years, sleep=0.6):
                     allr[r["nk_id"]] = r
                     got += 1
         pg = soup.select_one("div.pager")
-        m = re.search(r"(\d+)件中", pg.get_text(" ", strip=True)) if pg else None
+        # 分页总数含千位逗号（kzn 为 "1,257件中"）：不去逗号会解析成 257，3 页就提前停止
+        pg_txt = re.sub(r"[,，]", "", pg.get_text(" ", strip=True)) if pg else ""
+        m = re.search(r"(\d+)件中", pg_txt) if pg_txt else None
         total = int(m.group(1)) if m else 0
-        print(f"  page {page}: 收集到 {got}（累计 {len(allr)}）")
-        if got == 0 or len(allr) >= total:
+        print(f"  page {page}: 收集到 {got}（累计 {len(allr)} / 总 {total or '?'}）")
+        if got == 0 or (total and len(allr) >= total):
             break
         page += 1
         time.sleep(common.sleep_for(url))   # 按域名限速

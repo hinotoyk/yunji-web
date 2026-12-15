@@ -256,12 +256,17 @@ def enrich_from_sp(cb, sp_html):
     cb["コース"] = racelib.course_from_racedata01(d01_text)
 
     tname, tid = find_stable_cell(soup, cb)
+    sex, age = sexage_from_sp(soup, cb)      # 同一行的「性齢」列 → 性 / 年齢
+    if not tname or not tid or not sex:      # SP 马表无数据行（整场取消等）→ db 比赛页兜底
+        db_t, db_tid, db_sex, db_age = trainer_sexage_from_db_race(cb)
+        tname = tname or db_t
+        tid = tid or db_tid
+        sex = sex or db_sex
+        age = age or db_age
     if tname:
         cb["調教師"] = tname
     if tid:
         cb["trainer_id"] = tid
-
-    sex, age = sexage_from_sp(soup, cb)      # 同一行的「性齢」列 → 性 / 年齢
     if sex and not (cb.get("性") or "").strip():
         cb["性"] = sex
     if age and not str(cb.get("年齢") or "").strip():
@@ -295,6 +300,48 @@ def trainer_id_from_db_race(rid, hname):
         return ""
     tm = re.search(r"/trainer/result/(?:recent/)?([0-9A-Za-z]+)", html[row_start:row_end])
     return tm.group(1) if tm else ""
+
+
+def trainer_sexage_from_db_race(cb):
+    """db 域比赛页兜底（SP 结果页马表无数据行时，如整场取消的 NAR 赛事）：
+    按馬名定位行 → (調教師, trainer_id, 性, 年齢)；調教師单元格的「[地]」所属标剥掉，
+    trainer_id 取调教师链接（/trainer/result/...）。失败返回四空串。"""
+    rid = cb.get("race_id") or ""
+    hname = cb.get("出走馬名") or ""
+    if not rid or not hname:
+        return "", "", "", ""
+    try:
+        html = common.fetch(f"https://db.netkeiba.com/race/{rid}/")
+    except Exception:
+        return "", "", "", ""
+    soup = common.BeautifulSoup(html or "", "lxml")
+    tbl = soup.find("table", class_=re.compile("race_table_01"))
+    if not tbl:
+        return "", "", "", ""
+    ths = [re.sub(r"\s+", "", th.get_text(" ", strip=True)) for th in tbl.find_all("th")]
+    idx = {n: i for i, n in enumerate(ths) if n}
+    if not {"馬名", "調教師"} <= set(idx):
+        return "", "", "", ""
+    for tr in tbl.find_all("tr"):
+        tds = tr.find_all("td")
+        if len(tds) <= max(idx["馬名"], idx["調教師"]):
+            continue
+        if tds[idx["馬名"]].get_text(" ", strip=True) != hname:
+            continue
+        cell = tds[idx["調教師"]]
+        tname = re.sub(r"^\[[^\]]+\]", "", re.sub(r"\s+", "", cell.get_text(" ", strip=True)))
+        a = cell.find("a", href=True)
+        tm = re.search(r"/trainer/result/(?:recent/)?([0-9A-Za-z]+)", a["href"] or "") if a else None
+        tid = tm.group(1) if tm else ""
+        sex, age = "", ""
+        if "性齢" in idx and idx["性齢"] < len(tds):
+            v = racelib._fold_fullwidth(re.sub(r"\s+", "", tds[idx["性齢"]].get_text("", strip=True)))
+            sm = SEXAGE_RE.match(v)
+            if sm:
+                sex = "セ" if sm.group(1).startswith("セ") else sm.group(1)
+                age = sm.group(2)
+        return tname, tid, sex, age
+    return "", "", "", ""
 
 
 def find_race_row(soup, cb):
