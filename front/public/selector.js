@@ -274,7 +274,7 @@ YJ.selector = (function () {
        * items 模式没有马对象，pred 对它无意义（传入也不生效） */
       const pool = (!items && pred) ? horses.filter(function (h) { return pred(h); }) : horses;
       list = items
-        ? items.filter(function (it) { return (!excluded || !excluded(it)) && (!q || String(it.l).toLowerCase().indexOf(q) >= 0); })
+        ? items.filter(function (it) { return (!excluded || !excluded(it)) && (!q || String(it.l).toLowerCase().indexOf(q) >= 0 || String(it.v == null ? "" : it.v).toLowerCase().indexOf(q) >= 0); })
         : pool.filter(function (h) { return (!excluded || !excluded(h)) && (!q || matches(h, q)); });
       if (cnt) {
         /* 筛选态（有 pred）即便没有搜索词也显示筛选后匹数，否则计数与列表对不上 */

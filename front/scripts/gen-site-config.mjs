@@ -57,11 +57,16 @@ export function siteVars() {
   /* cross_site（P1-0，2026-11-12）：两处跨站引用的宿主地址。
    *   jbis_rank       → stats 的「种马榜走势」（数据 derived/sire-history + 渲染组件 embed/）
    *   racing_calendar → entries 的「出走马表」（RC_ENTRIES_EMBED 组件）
-   * **缺段/空串 = 该跨站功能关闭**（页面隐藏整节 / 显示未配置提示），与 repo / analytics 同一套
+   *   maming_tongyi   → 外籍骑手/练马师译名字典（person-names.js 的展示层映射）
+   * **缺段/空串 = 该跨站功能关闭**（页面隐藏整节 / 显示未配置提示 / 译名回退原文），与 repo / analytics 同一套
    * fail-closed 语义：fork 后一个字不改时，不该还去抓原作者的部署。
-   * 注入成前端口径的 camelCase（jbisRank / rc），映射只此一处。 */
+   * 注入成前端口径的 camelCase（jbisRank / rc / mm），映射只此一处。 */
   const cs = (site.cross_site && typeof site.cross_site === "object" && site.cross_site) || {};
-  const crossSite = { jbisRank: str(cs.jbis_rank).trim(), rc: str(cs.racing_calendar).trim() };
+  const crossSite = {
+    jbisRank: str(cs.jbis_rank).trim(),
+    rc: str(cs.racing_calendar).trim(),
+    mm: str(cs.maming_tongyi).trim()
+  };
 
   /* jbisId（2026-10-27）：sire 的 JBIS 马 ID（config/sire.json 的 sire.jbis_id；注意顶层键也叫
    * sire，故取 sire.sire.jbis_id），跨站引用 jbis-sire-rank-history derived 产物路径用
@@ -192,7 +197,8 @@ export function report() {
   line("domains", s.domains.length ? s.domains.join(", ") : "（空 → 统计不加载）");
   line("friend-links", nFriends ? nFriends + " 条" : "（空 → 不渲染站群导航）");
   line("cross-site", (s.crossSite.jbisRank ? "种马榜走势:开" : "种马榜走势:关") +
-    " / " + (s.crossSite.rc ? "出走马表:开" : "出走马表:关"));
+    " / " + (s.crossSite.rc ? "出走马表:开" : "出走马表:关") +
+    " / " + (s.crossSite.mm ? "译名字典:开" : "译名字典:关"));
   line("sire", (s.sireName || "(无日文名)") + (s.jbisId ? " · JBIS " + s.jbisId : ""));
   /* 能力表：关闭项不是「问题」，是本站的选择 —— 只用一行说清开了几个、关了哪些 */
   line("capabilities", (FEATURES.IDS.length - capOff.length) + "/" + FEATURES.IDS.length +

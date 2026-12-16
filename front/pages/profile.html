@@ -97,6 +97,7 @@
 <script src="../i18n.js"></script>
 <script src="../race-rows.js"></script>
 <script src="../yj-cache.js"></script>
+<script src="../person-names.js"></script>
 <script src="../race-bundle.js"></script>
 <script src="../selector.js"></script>
 <script src="../bus.js"></script>
@@ -1000,7 +1001,7 @@ function render(h){
     fi(t("馬齢"), esc(hv.馬齢||"—"))+
     fi(t("産地"), esc(hv.産地||"—"))+
     fi(t("馬主"), esc(hv.馬主||"—"), "馬主")+
-    fi(t("調教師"), esc(hv.調教師||"—"), "調教師")+
+    fi(t("調教師"), esc(hv.調教師 ? (window.YJ && YJ.personNames ? YJ.personNames.cn("trainer", hv.調教師) : hv.調教師) : "—"), "調教師")+
     fi(t("生産牧場"), esc(hv.生産牧場||"—"))+
     fi(t("セリ取引価格"), esc(hv.セリ取引価格||"—"))+
   '</div>';
@@ -1199,6 +1200,7 @@ YJ.selector.init({
     if(YJ.device.isMb()) window.scrollTo({top:0}); else if(detailCol) detailCol.scrollTop=0;
   }
 }).then(function(horses){
+  return YJ.personNames.ready().then(function(){
   renderOverview(horses);
   /* 快捷标签先出：未胜利 / 已开胜 两档用 basic 通算即可算出 → 首屏就带真实数字，
    * 重赏马 与活跃度要分级/逐场数据，交给空闲回调预取 bundle 后回填（先显示「…」） */
@@ -1209,6 +1211,7 @@ YJ.selector.init({
   /* 从外部（如 races 页全库查询结果）带 ?horse=id 跳转定位（query 解析单一出处 = YJ.util.qs） */
   var horseId=YJ.util.qs("horse");
   if(horseId && YJ.selector.selectById) YJ.selector.selectById(horseId);
+  });
 }).catch(function(e){
   document.getElementById("body").innerHTML='<div class="px-5 py-[60px] text-center text-[13px] text-muted-foreground">数据加载失败（'+esc(e.message)+'），请通过 http 服务器访问</div>';
 });

@@ -99,6 +99,7 @@
 <script src="../loading.js"></script>
 <script src="../i18n.js"></script>
 <script src="../yj-cache.js"></script>
+<script src="../person-names.js"></script>
 <script src="../site-config.js"></script>
 <script src="../race-rows.js"></script>
 <script src="../echarts.line.min.js"></script>
@@ -644,6 +645,11 @@ function drillURL(tab, k) {
 function bucketLabel(tab, k) {
   if (tab === "grade") return k;                     /* 桶键即中文标签（build_stats.py grade_key） */
   if (tab === "turn") return k === "右" ? "右转" : k === "左" ? "左转" : k;
+  /* 骑手/调教师：展示层按 maming 字典映射外文表记 → 简体中文名（未命中回退原文）；
+   * 桶键 k 仍是原值，排序 / 下钻 URL 一律用 k。 */
+  if ((tab === "jockey" || tab === "trainer") && window.YJ && YJ.personNames) {
+    return YJ.personNames.cn(tab, k);
+  }
   return surfLabel(k);
 }
 /* 类别格 HTML：距离维把「名称 + 范围」拆成两段（§144）——
@@ -1054,8 +1060,8 @@ window.addEventListener("resize", function () {
   } else {
     renderSireRank();                                  /* 种马榜走势数据独立（JBIS 跨站引用），与 stats.json 并行加载 */
   }
-  YJ.cache.fetch("stats").then(function (data) {
-    STATS = data;
+  Promise.all([YJ.cache.fetch("stats"), YJ.personNames.ready()]).then(function (all) {
+    STATS = all[0];
     renderAll();
   }).catch(function (e) {
     document.getElementById("kpis").innerHTML =

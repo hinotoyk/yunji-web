@@ -247,6 +247,13 @@ YJ.raceRows = (function () {
     if (id == null || id === "") return esc(name);
     return '<a class="hjump" href="profile.html?horse=' + encodeURIComponent(id) + '" target="_blank" rel="noopener">' + esc(name) + '</a>';
   }
+  /* 姓名显示层译名（maming-tongyi 字典）：未配置 / 未就绪 / 未命中 → 原样返回原文；
+   * 只改展示，不碰数据原值与筛选/URL 内部值（见 front/public/person-names.js）。 */
+  function pname(role, v) {
+    if (v == null) return "";
+    return (window.YJ && YJ.personNames && YJ.personNames.cn) ? YJ.personNames.cn(role, v) : String(v);
+  }
+
   /* 本行（或本表）的馬名跳转：内嵌/明细走 opts.horse，跨马走 en.h */
   function rowHorse(en, o) {
     if (en && en.h) return horseLink(en.h.id, horseName(en, o));
@@ -489,15 +496,15 @@ YJ.raceRows = (function () {
     },
     jockey: {
       th: "騎手", flex: true, cls: TC, clsLib: TTL, mbLabel: "騎手",
-      pc: function (r) { return esc(r.騎手 || ""); },
-      mbItem: function (r, en, o, lb) { return r.騎手 ? mbi(lb, esc(r.騎手)) : ""; },
-      min: function (ctx) { return ctx.page(function (en) { return en.r.騎手; }); }
+      pc: function (r) { return esc(pname("jockey", r.騎手) || ""); },
+      mbItem: function (r, en, o, lb) { var v = pname("jockey", r.騎手); return v ? mbi(lb, esc(v)) : ""; },
+      min: function (ctx) { return ctx.page(function (en) { return pname("jockey", en.r.騎手); }); }
     },
     trainer: {
       th: "調教師", flex: true, cls: TC, clsLib: TTL, mbLabel: "調教師",
-      pc: function (r) { return esc(r.調教師 || ""); },
-      mbItem: function (r, en, o, lb) { return r.調教師 ? mbi(lb, esc(r.調教師)) : ""; },
-      min: function (ctx) { return ctx.page(function (en) { return en.r.調教師; }); }
+      pc: function (r) { return esc(pname("trainer", r.調教師) || ""); },
+      mbItem: function (r, en, o, lb) { var v = pname("trainer", r.調教師); return v ? mbi(lb, esc(v)) : ""; },
+      min: function (ctx) { return ctx.page(function (en) { return pname("trainer", en.r.調教師); }); }
     },
     /* 视频回放列（§185 / §186 / §187）：数据/按钮/播放浮层单一出处 = front/public/yj-video.js（YJ.video）。
      * 本模块只出壳；页面须在 race-rows.js 之前引入 yj-video.js（races.html / datechart.html 已接）。

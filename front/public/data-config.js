@@ -43,6 +43,12 @@ window.YJ_DATA = {
     get rc() {
       var cs = window.YJ_SITE && YJ_SITE.crossSite;
       return (cs && cs.rc) ? String(cs.rc) : "";
+    },
+    /* 跨站译名字典（maming-tongyi）：person-names.js 展示层映射的宿主地址；
+     * 空串 = 关闭（姓名原样显示），见 config/sire.json → site.cross_site.maming_tongyi */
+    get mm() {
+      var cs = window.YJ_SITE && YJ_SITE.crossSite;
+      return (cs && cs.mm) ? String(cs.mm) : "";
     }
   }
 };

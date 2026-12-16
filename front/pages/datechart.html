@@ -60,6 +60,7 @@
 <script src="../loading.js"></script>
 <script src="../i18n.js"></script>
 <script src="../yj-cache.js"></script>
+<script src="../person-names.js"></script>
 <script src="../site-config.js"></script>
 <script src="../yj-video.js"></script>
 <script src="../race-rows.js"></script>
@@ -772,7 +773,8 @@ function todayParts(){
    * renderDetail 里另有「未就绪 → load 完成后重渲染一次」的兜底，双保险不循环；
    * YJ.video 未加载（stub/旧缓存环境）→ 预取静默跳过） */
   if (window.YJ && YJ.video) YJ.video.load();
-  YJ.cache.fetch("datechart").then(function(data){
+  Promise.all([YJ.cache.fetch("datechart"), YJ.personNames.ready()]).then(function(all){
+    var data = all[0];
     RUNS = (data && data.runs) || [];
     if (!RUNS.length){
       document.getElementById("cal").innerHTML = "";

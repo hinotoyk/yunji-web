@@ -109,16 +109,20 @@ const sireCfg = JSON.parse(fs.readFileSync(path.join(ROOT, "config", "sire.json"
 const cs = (sireCfg.site && sireCfg.site.cross_site) || {};
 const csWant = {
   jbisRank: String(cs.jbis_rank == null ? "" : cs.jbis_rank).trim(),
-  rc: String(cs.racing_calendar == null ? "" : cs.racing_calendar).trim()
+  rc: String(cs.racing_calendar == null ? "" : cs.racing_calendar).trim(),
+  mm: String(cs.maming_tongyi == null ? "" : cs.maming_tongyi).trim()
 };
 ok(typeof cs.jbis_rank === "string" || cs.jbis_rank === undefined,
   "cross_site.jbis_rank 为字符串（空串 / 缺省 = 关闭「种马榜走势」）");
 ok(typeof cs.racing_calendar === "string" || cs.racing_calendar === undefined,
   "cross_site.racing_calendar 为字符串（空串 / 缺省 = 关闭「出走马表」）");
+ok(typeof cs.maming_tongyi === "string" || cs.maming_tongyi === undefined,
+  "cross_site.maming_tongyi 为字符串（空串 / 缺省 = 关闭「外籍姓名译名」）");
 if (W) {
   ok(JSON.stringify(W.YJ_SITE.crossSite) === JSON.stringify(csWant),
     "dist 的 crossSite 与 config 一致（种马榜走势:" + (csWant.jbisRank ? "开" : "关") +
-    " / 出走马表:" + (csWant.rc ? "开" : "关") + "）");
+    " / 出走马表:" + (csWant.rc ? "开" : "关") +
+    " / 译名字典:" + (csWant.mm ? "开" : "关") + "）");
   /* 两个消费页都必须先加载 site-config.js —— crossSite 的值全靠它（getter 调用时求值） */
   ["stats", "entries"].forEach(function (p) {
     const html = fs.readFileSync(path.join(PAGES_DIR, p + ".html"), "utf8");

@@ -63,7 +63,14 @@ YJ.cache = (function () {
      * （如 "t4-gen-central@2023/0001237042"），URL 单一出处 = data-config.js YJ_DATA.remote.jbisRank；
      * 对方站每日构建发布，结构升级有 index.json/schema 可校验，失败由控制器回退旧缓存。
      * 种马榜走势（stats.html）专用。 */
-    sireRank:  { ttl: TTL_DEF, url: function (arg) { return YJ_DATA.remote.jbisRank + "derived/sire-history/" + arg + ".json"; } }
+    sireRank:  { ttl: TTL_DEF, url: function (arg) { return YJ_DATA.remote.jbisRank + "derived/sire-history/" + arg + ".json"; } },
+    /* 跨站译名（2026-12-16）：maming-tongyi 发布的外籍人物姓名字典（cross/person-names.json）。
+     * URL 单一出处 = data-config.js YJ_DATA.remote.mm；空串（未配置）= 调用方 person-names.js
+     * 直接跳过、不发起请求（回退原文）。 */
+    personNames: { ttl: TTL_DEF, url: function () {
+      var base = (window.YJ_DATA && YJ_DATA.remote && YJ_DATA.remote.mm) || "";
+      return base ? base.replace(/\/?$/, "/") + "data/cross/person-names.json" : "";
+    } }
   };
 
   var COK = typeof caches !== "undefined" && typeof caches.open === "function";

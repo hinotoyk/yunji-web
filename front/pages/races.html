@@ -21,6 +21,7 @@
 
 <script src="../data-config.js"></script>
 <script src="../yj-cache.js"></script>
+<script src="../person-names.js"></script>
 <script src="../yj-util.js"></script>
 <script src="../yj-cap.js"></script>
 <script src="../loading.js"></script>
@@ -136,7 +137,7 @@ function renderHorse(id){
     /* 比赛数据主路径：全库压缩包（races-bundle，构建期 276 个逐马文件 → 1 请求），
      * 12h 统一缓存（YJ.cache）内零请求；dist 替换式下无逐马文件 → 失败回退直连（源树模式兜底）。
      * §185 回放列：视频映射与 bundle 并行拉取（YJ.video.load 失败静默空表，不阻塞本链） */
-    Promise.all([YJ.cache.fetch("bundle"), videoLoad()]).then(function(all){
+    Promise.all([YJ.cache.fetch("bundle"), videoLoad(), YJ.personNames.ready()]).then(function(all){
       var b = all[0];
       var hs = YJ.raceBundle.decode(b)[String(id)] || [];
       hs.sort(raceCmp);   /* 日期降序 + 同日発走降序（无発走视为最大排最前），内嵌 PC/mb 共用 */
@@ -151,8 +152,10 @@ function renderHorse(id){
       }).then(function(races){
         var hs = Array.isArray(races) ? races : (races && races.races ? races.races : []);
         hs.sort(raceCmp);
-        lastR = { hh: hh || {id:id}, races: hs };
-        renderRaces(lastR.hh, lastR.races);
+        return YJ.personNames.ready().then(function(){
+          lastR = { hh: hh || {id:id}, races: hs };
+          renderRaces(lastR.hh, lastR.races);
+        });
       }).catch(function(e){
         document.getElementById("body").innerHTML='<div class="px-5 py-[60px] text-center text-[13px] text-muted-foreground">比赛数据加载失败（'+esc(e.message)+'）</div>';
       });
@@ -998,6 +1001,12 @@ var DIM_LABEL={horse:"出走马",venue:"场地",track:"竞马场",surface:"跑�
                result:"着顺",year:"比赛年份",byear:"出生年份",turn:"赛道方向",ninki:"人气",sex:"性别",age:"年龄",
                trainer:"调教师",jockey:"骑手",mps:"母父",weight:"体重",breeder:"生产牧场",owner:"马主",agari:"后3F",
                open:"外籍开放",exch:"交流竞走",limit:"赛事限定",carry:"负磅方式"};
+/* 人物姓名展示层译名（maming 字典）：骑手/调教师外文表记 → 简体中文名；
+ * 未命中/未配置回退原文。筛选内部值（FLT / URL）仍用原值，不变。 */
+function personLabel(k,v){
+  return ((k==="jockey"||k==="trainer") && window.YJ && YJ.personNames)
+    ? YJ.personNames.cn(k, v) : v;
+}
 /* 摘要条里的值显示名：FLT 存的是 chip 的 v（与显示 l 不同源的维度在此换算；其余原样展示） */
 function dimValLabel(k,v){
   function opt(list){ for(var i=0;i<list.length;i++){ if(list[i].v===v) return list[i].l||list[i].v; } return null; }
@@ -1007,7 +1016,7 @@ function dimValLabel(k,v){
   if(k==="ninki")   return v+"人気";
   if(k==="age")     return v+"岁";        /* 摘要条：2岁 / 3岁（URL 存的是裸数字） */
   if(MARK_FIELD[k]) return YJ.i18n.e(MARK_FIELD[k],v);   /* 摘要条显示中文短名，不露日文原值 */
-  return v;
+  return personLabel(k, v);
 }
 /* 维度候选聚合：值 → 出赛场数（selector items 的 n），按场数降序 */
 function dimCounts(key){
@@ -1019,7 +1028,7 @@ function dimCounts(key){
 function dimTags(key){
   var d=dimCfg(key);
   return FLT[key].map(function(v){
-    var txt = d.fix ? v+"人気" : (d.u ? v+d.u : v);   /* 年龄下拉显示「3岁」（u=单位），不是裸数字 */
+    var txt = d.fix ? v+"人気" : (d.u ? v+d.u : personLabel(key, v));   /* 年龄下拉显示「3岁」（u=单位），不是裸数字 */
     return '<span class="f-tag">'+esc(txt)+'<button type="button" class="f-tag-x" data-fk="'+key+'" data-fv="'+esc(v)+'" title="移除该'+esc(d.l)+'">×</button></span>';
   }).join("");
 }
@@ -1037,7 +1046,7 @@ function initDimSels(){
       WEIGHT_BINS.forEach(function(b){ if(!seen[b]) opts.push({v:b,n:0}); });
       opts.sort(function(a,b){ return WEIGHT_BINS.indexOf(a.v)-WEIGHT_BINS.indexOf(b.v); });
     }
-    var items=opts.map(function(o){ return {v:o.v, l:(d.fix?o.v+"人気":(d.u?o.v+d.u:o.v)), n:o.n}; });
+    var items=opts.map(function(o){ return {v:o.v, l:(d.fix?o.v+"人気":(d.u?o.v+d.u:personLabel(d.k, o.v))), n:o.n}; });
     YJ.selector.init({
       el: el,
       items: items,
@@ -1176,7 +1185,7 @@ function initLibrary(){
         arr.forEach(function(rc){ entries.push({h:h, r:rc}); });
       }).catch(function(){}).then(function(){
         done++;
-        if(done<files.length) pump(); else finish(horses, entries);
+        if(done<files.length) pump(); else YJ.personNames.ready().then(function(){ finish(horses, entries); });
       });
     }
     for(var k=0;k<conc;k++) pump();
@@ -1186,7 +1195,7 @@ function initLibrary(){
      * 12h 统一缓存（YJ.cache）内零请求，SWR 后台校验由控制器自理。
      * bundle 键 = races_file 末段文件名主干（兼容 data/ 前缀，split("/").pop()）；未出道马的空文件 → 空数组，自然跳过。
      * §185 回放列：视频映射并行拉取（load 失败静默空表；legacy 兜底路径不再等待视频——回放列可能晚一拍，可接受） */
-    Promise.all([YJ.cache.fetch("bundle"), videoLoad()]).then(function(all){
+    Promise.all([YJ.cache.fetch("bundle"), videoLoad(), YJ.personNames.ready()]).then(function(all){
       var b = all[0];
       var by=YJ.raceBundle.decode(b), entries=[];
       horses.forEach(function(h){

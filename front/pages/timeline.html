@@ -26,6 +26,7 @@
 <script src="../yj-cap.js"></script>
 <script src="../i18n.js"></script>
 <script src="../yj-cache.js"></script>
+<script src="../person-names.js"></script>
 <script src="../loading.js"></script>
 <script src="../lightbox.js"></script>
 <script>
@@ -122,8 +123,8 @@ function eventHTML(ev, side){   /* side: "right"=卡片在轴右侧（日期在�
                   kpi("タイム", ev.time||"—", true) + kpi("上り", ev.agari||"—") + kpi("人気", ev.pop||"—")+
                 '</div>' : '')+
               ((ev.jockey||ev.trainer) ? '<div class="text-[12px] text-muted-foreground space-y-0.5">'+
-                  (ev.jockey?'<div>騎手 '+esc(ev.jockey)+'</div>':'')+
-                  (ev.trainer?'<div>調教師 '+esc(ev.trainer)+'</div>':'')+'</div>' : '')+
+                  (ev.jockey?'<div>騎手 '+esc(YJ.personNames ? YJ.personNames.cn("jockey", ev.jockey) : ev.jockey)+'</div>':'')+
+                  (ev.trainer?'<div>調教師 '+esc(YJ.personNames ? YJ.personNames.cn("trainer", ev.trainer) : ev.trainer)+'</div>':'')+'</div>' : '')+
               (ev.note ? '<div class="text-[12px] text-muted-foreground">'+esc(ev.note)+'</div>' : '');
     } else {
     var ttl = ev.link
@@ -262,7 +263,8 @@ function renderStats(st){
     '</div>';
 }
 function init(){
-  YJ.cache.fetch("timeline").then(function(data){
+  Promise.all([YJ.cache.fetch("timeline"), YJ.personNames.ready()]).then(function(all){
+    var data = all[0];
     renderStats(data.meta && data.meta.stats);
     render(data.events || []);
   }).catch(function(e){
