@@ -110,7 +110,7 @@ def cache_date_key(d):
 # ───────────────────────── HTTP + HTML 解析 ─────────────────────────
 
 class Client:
-    def __init__(self, sleep=0.8, cache_dir=None, refresh=False, no_cache=False):
+    def __init__(self, sleep=7.5, cache_dir=None, refresh=False, no_cache=False):
         try:
             import requests
             from bs4 import BeautifulSoup
@@ -657,7 +657,7 @@ def main():
                     help="全历史基线：马匹成绩页模式（逐匹对账全部历史）")
     ap.add_argument("--horse", default=None,
                     help="逗号分隔本站 basic id，仅核对这些马（隐含 --full）")
-    ap.add_argument("--sleep", type=float, default=0.8, help="每次请求后的间隔秒（默认 0.8）")
+    ap.add_argument("--sleep", type=float, default=7.5, help="每次请求后的间隔秒（默认 7.5；×0.85~1.15 抖动后约 6.4~8.6 秒）")
     ap.add_argument("--cache-dir", default=None,
                     help="解析缓存目录（默认 data/_tmp/check_nk_cache；两站可共用同一目录省请求）")
     ap.add_argument("--refresh", action="store_true", help="忽略已有缓存重新抓取")
