@@ -1,11 +1,11 @@
 {
  "_meta": {
   "schema": "video-map/v2",
-  "updated": "2026-12-15 16:28:49",
+  "updated": "2026-12-16 10:32:25",
   "mid": 3493136521235298,
   "auto": 122,
-  "manual": 4,
-  "unmatched": 88,
+  "manual": 8,
+  "unmatched": 85,
   "multi_p": 4,
   "suspect": 0,
   "match_how": {
@@ -899,6 +899,17 @@
     "match": "auto"
    }
   ],
+  "race:202606050101": [
+   {
+    "source": "bilibili",
+    "bvid": "BV1N4C3ziE6S",
+    "url": "https://www.bilibili.com/video/BV1N4C3ziE6S/",
+    "title": "12月5日 2岁未胜利 ケッパレ 1人气1着",
+    "page": 1,
+    "subtitle": false,
+    "match": "manual"
+   }
+  ],
   "race:202607010608": [
    {
     "source": "bilibili",
@@ -1210,6 +1221,17 @@
     "match": "auto"
    }
   ],
+  "race:202608050711": [
+   {
+    "source": "bilibili",
+    "bvid": "BV1sp1MzbEpp",
+    "url": "https://www.bilibili.com/video/BV1sp1MzbEpp/",
+    "title": "11月28日 京都2歳S (G3) ゴールデンプロミス 4人气1着",
+    "page": 1,
+    "subtitle": false,
+    "match": "manual"
+   }
+  ],
   "race:202609010102": [
    {
     "source": "bilibili",
@@ -1390,6 +1412,17 @@
     "match": "auto"
    }
   ],
+  "race:202609050105": [
+   {
+    "source": "bilibili",
+    "bvid": "BV1P9CgzFEu2",
+    "url": "https://www.bilibili.com/video/BV1P9CgzFEu2/",
+    "title": "12月5日 2岁新马 エアヘンドリックス 2人气1着",
+    "page": 1,
+    "subtitle": false,
+    "match": "manual"
+   }
+  ],
   "race:202609050206": [
    {
     "source": "bilibili",
@@ -1408,10 +1441,9 @@
     "bvid": "BV15nycz9E5m",
     "url": "https://www.bilibili.com/video/BV15nycz9E5m/",
     "title": "12月12日 阪神12R 3岁以上2胜Class コニーアイランド 2人气1着",
-    "video_title": "",
     "page": 1,
     "subtitle": false,
-    "match": "auto"
+    "match": "manual"
    }
   ],
   "race:202610010606": [

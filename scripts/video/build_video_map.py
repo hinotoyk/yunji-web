@@ -259,6 +259,7 @@ def main():
     # 默认 **replace**（人工配置 = 该场最终源列表）；`append:true` 才追加到自动源之后。
     # 显式 {"sources":[],"clear":true} = 清空该场自动视频。
     manual_n = 0
+    manual_bvids = set()
     if common.VIDEO_MANUAL_JSON.exists():
         manual = json.loads(common.VIDEO_MANUAL_JSON.read_text(encoding="utf-8"))
         for k, mv in manual.items():
@@ -282,6 +283,8 @@ def main():
                 if not url:
                     continue
                 hit = BILI_URL_RE.search(url)
+                if hit:
+                    manual_bvids.add(hit.group(1))
                 srcs.append({
                     "source": "bilibili" if hit else "other",
                     "bvid": hit.group(1) if hit else "",
@@ -298,6 +301,11 @@ def main():
             else:
                 out[k] = srcs
             manual_n += 1
+
+    # 人工已落库的视频不应再出现在「未匹配清单」（未匹配是自动匹配阶段的结论）
+    if manual_bvids:
+        unmatched = [u for u in unmatched
+                     if not any(u.startswith(bv + " · ") for bv in manual_bvids)]
 
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     doc = {
