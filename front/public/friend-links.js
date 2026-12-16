@@ -59,6 +59,12 @@
       name: "Racing Calendar", sub: "",
       url: "https://hinotoyk.github.io/racing-calendar/",
       desc: "一键生成出马表"
+    },
+    {
+      id: "maming-tongyi", logo: "译", color: "#0aa7a0",
+      name: "马名通译", sub: "",
+      url: "https://hinotoyk.github.io/maming-tongyi/",
+      desc: "全球赛马中文名典"
     }
   ];
 
