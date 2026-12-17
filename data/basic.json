@@ -1,7 +1,7 @@
 {
  "_meta": {
   "schema": "basic/v1",
-  "updated": "2026-12-17 02:38:16",
+  "updated": "2026-12-17 09:16:47",
   "count": 277
  },
  "horses": [
@@ -1875,7 +1875,9 @@
     "Jpn": 0
    },
    "セリ取引価格": "3,410万円 (2023年 セレクトセール)",
-   "photo": "",
+   "photo": [
+    "data/photos/35-1.webp"
+   ],
    "races_file": "data/races/35.json",
    "pedigree_file": "data/pedigree/35.json",
    "受賞歴": []
