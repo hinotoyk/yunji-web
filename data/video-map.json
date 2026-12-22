@@ -1,15 +1,15 @@
 {
  "_meta": {
   "schema": "video-map/v2",
-  "updated": "2026-12-21 01:29:13",
+  "updated": "2026-12-22 03:37:13",
   "mid": 3493136521235298,
-  "auto": 124,
+  "auto": 126,
   "manual": 8,
   "unmatched": 85,
   "multi_p": 4,
   "suspect": 0,
   "match_how": {
-   "精确": 124
+   "精确": 126
   }
  },
  "videos": {
@@ -910,6 +910,18 @@
     "match": "manual"
    }
   ],
+  "race:202606050506": [
+   {
+    "source": "bilibili",
+    "bvid": "BV14LSczREXV",
+    "url": "https://www.bilibili.com/video/BV14LSczREXV/",
+    "title": "12月19日 中山6R 2岁新马 シスタリーララ 2人气1着",
+    "video_title": "",
+    "page": 1,
+    "subtitle": false,
+    "match": "auto"
+   }
+  ],
   "race:202607010608": [
    {
     "source": "bilibili",
@@ -1444,6 +1456,18 @@
     "page": 1,
     "subtitle": false,
     "match": "manual"
+   }
+  ],
+  "race:202609050508": [
+   {
+    "source": "bilibili",
+    "bvid": "BV1PkSFzEE9s",
+    "url": "https://www.bilibili.com/video/BV1PkSFzEE9s/",
+    "title": "12月19日 阪神8R 3岁以上1胜Class ココロヅヨサ 1人气1着",
+    "video_title": "",
+    "page": 1,
+    "subtitle": false,
+    "match": "auto"
    }
   ],
   "race:202610010606": [
