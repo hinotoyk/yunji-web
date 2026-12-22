@@ -16,7 +16,7 @@
   <!-- 页头 -->
   <div class="page-title mb-7 max-md:mt-2.5">倾向统计 · STATS</div>
 
-  <!-- 工具条：场地范围（多选，默认 JRA）+ 统计切面（生产年/自然年） -->
+  <!-- 工具条：场地范围（多选，默认 JRA）+ 统计切面（生产年/自然年）+ 年份值 + 性别筛选（§211）+ 重赏筛选（§211） -->
   <div class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
     <div class="seg" id="vseg">
       <button type="button" data-v="中央" data-on="true" title="中央（JRA）">JRA</button>
@@ -25,6 +25,8 @@
     </div>
     <div class="seg" id="ymodeSeg"></div>
     <div class="seg" id="yseg"></div>
+    <div class="seg" id="sexSeg"></div>
+    <div class="seg" id="gradeSeg"></div>
   </div>
 
   <!-- ① 数据概览 -->
@@ -106,18 +108,36 @@
 <script>
 /* ================= 倾向统计 STATS =================
  * 数据：data/stats.json（后端预计算，按 场地类型 × 统计切面 二维聚合：
- *       scopes = { all 全部, yYYYY 自然年(比赛日历年), gYYYY 生产年(产驹生年) }）。
- * 场地范围：JRA/NAR/海外 组合多选，默认 JRA；统计切面：生产年/自然年 + 年份值。
- *           勾选场地在同一切面下的计数相加、比率重算。
- * 倾向矩阵：15 维（距离/竞马场/比赛级别/跑道/马场状态/人气/性别/体重·牡/体重·牝/赛道方向/母父/骑手/调教师/生产牧场/马主，页签序=用户定稿），
+ *       scopes = { all 全部, yYYYY 自然年(比赛日历年), gYYYY 生产年(产驹生年) }；
+ *       每个切面 = 无过滤全量（顶层 base/dims/curve/trophies）+ filters 五个过滤视图
+ *       { m 牡含セン, f 牝, graded 重赏, m_graded, f_graded }，结构与顶层同构）。
+ * 场地范围：JRA/NAR/海外 组合多选，默认 JRA；统计切面：生产年/自然年 + 年份值；
+ *           性别筛选（§211）：全部 / 牡（含骟，= 牡 + セン）/ 牝；重赏筛选（§211）：全部 / 重赏
+ *           （G1/G2/G3 · JG1/JG2/JG3 · Jpn1/Jpn2/Jpn3，config/grade-table.json 的 GRADED 口径）。
+ *           过滤视图由后端预切好（blkOf 按 filterKey() 取块），勾选场地在同一切面/过滤下的计数相加、比率重算。
+ * 倾向矩阵：14 维（距离/竞马场/比赛级别/跑道/马场状态/人气/性别/体重/赛道方向/母父/骑手/调教师/生产牧场/马主，页签序=用户定稿），
  *           顶行=库内基准；率列 红=低于/绿=高于基准（0.1pt 精度，同显示值）；表头点击排序；行可下钻比赛记录页查询（附带切面 byear/year；
- *           体重/生产牧场/马主四页签亦可下钻——races.html 支持 weight/breeder/owner 筛选键，体重下钻自动附带性别条件）。
+ *           体重/生产牧场/马主四页签亦可下钻——races.html 支持 weight/breeder/owner 筛选键）。
+ *           体重（§212）= 当日馬体重单一页签：由后端 weight_m（牡含セン）+ weight_f（牝）两维在前端合并，
+ *           受顶部性别筛选控制——全部=牡牝合并、牡（含骟）=仅 weight_m 非空块、牝=仅 weight_f 非空块；
+ *           下钻按当前性别筛选附带 sex 条件（全部不带）。性别页签保留，同样只展示当前性别筛选下的桶。
  *           距离/比赛级别 按固定序展示（TAB_ORDER：距离由短到长、级别由易到难），体重按 档位升序（<400→400-410…540-550→>550），
  *           人气按 1人気→18人気 固定升序，其余维度按出赛数降序。
  * 口径与 races.html / build_stats.py 一致：三态 / 距离四档 / 人气逐一 / 赛道方向 / 性别归一 / 母父=血统图「母亲的父亲」；
  *       比率分母=出走（完赛+未完赛，取消/除外不计），同 races.html 模块 34。 */
 var STATS = null;
-var st = { vts: ["中央"], yMode: "gen", yVal: "all", genSel: null, rates: ["win"], sort: { k: "", dir: "desc" }, tab: "dist" };   /* genSel = 图例勾选态（null=全显）；默认页签 = TAB_DIMS 第一个（距离） */
+var st = { vts: ["中央"], yMode: "gen", yVal: "all", sex: "all", graded: "all", genSel: null, rates: ["win"], sort: { k: "", dir: "desc" }, tab: "dist" };   /* genSel = 图例勾选态（null=全显）；sex = all/m/f；graded = all/graded；默认页签 = TAB_DIMS 第一个（距离） */
+
+/* 过滤视图控件（§211）：单选项，再点当前项不动；选项值即后端 filters 键前缀（见 filterKey） */
+var SEX_FILTERS = [
+  { k: "all", l: "全部", tip: "全部性别" },
+  { k: "m",   l: "牡（含骟）", tip: "牡 + セン（骟马并入牡）" },
+  { k: "f",   l: "牝", tip: "牝" }
+];
+var GRADE_FILTERS = [
+  { k: "all",    l: "全部", tip: "全部级别" },
+  { k: "graded", l: "重赏", tip: "仅重赏：G1/G2/G3 · JG1/JG2/JG3 · Jpn1/Jpn2/Jpn3" }
+];
 
 var TAB_DIMS = [
   { k: "dist",    l: "距离",     tip: "短距离≤1400m / 英里1401-1800m / 中距离1801-2400m / 长距离>2400m" },
@@ -126,9 +146,8 @@ var TAB_DIMS = [
   { k: "surf",    l: "跑道",     tip: "草地/泥地/障碍/全天候" },
   { k: "cond",    l: "马场状态", tip: "良/稍重/重/不良" },
   { k: "ninki",   l: "人气",     tip: "1人気～18人気 逐一（按人気升序）" },
-  { k: "sex",     l: "性别",     tip: "牡/牝/セン" },
-  { k: "weight_m", l: "体重·牡", tip: "当日 馬体重（牡，含セン）：400-550kg 每 10kg 一档 + <400 / >550（550 归 540-550；空值不入桶；跳转自动附带 sex:牡+セン）" },
-  { k: "weight_f", l: "体重·牝", tip: "当日 馬体重（牝）：400-550kg 每 10kg 一档 + <400 / >550（550 归 540-550；空值不入桶；跳转自动附带 sex:牝）" },
+  { k: "sex",     l: "性别",     tip: "牡/牝/セン（受顶部性别筛选控制：选 牡（含骟）/牝 时只出对应桶）" },
+  { k: "weight",  l: "体重",     tip: "当日 馬体重：400-550kg 每 10kg 一档 + <400 / >550（550 归 540-550；空值不入桶）；受顶部性别筛选控制（全部=牡牝合并 / 牡（含骟）/ 牝）；跳转附带当前性别条件" },
   { k: "turn",    l: "赛道方向", tip: "右转（顺时针）/ 左转（逆时针）" },
   { k: "mps",     l: "母父",     tip: "母亲的父亲（血统图 母の父 格；按出赛数降序）" },
   { k: "jockey",  l: "骑手",     tip: "全部列出，按出赛数从多到少；受马匹实力影响仅供参考" },
@@ -136,15 +155,14 @@ var TAB_DIMS = [
   { k: "breeder", l: "生产牧场", tip: "basic.json 生産牧場 现值（空值不入桶；按出赛数降序；行可跳转）" },
   { k: "owner",   l: "马主",     tip: "basic.json 馬主 现值（空值不入桶；按出赛数降序；行可跳转）" }
 ];
-var SM_F = 20;            /* 出走 < 20 → 样本少 */
+var SM_F = 20;            /* 出走 < 20 → 小样本（曲线空心点 / 峰值注解除外；矩阵不显示标签，§213） */
 var DIM_F = 10;           /* 出走 < 10 → 数字弱化 */
 /* 固定展示序（stats.json 内仍按 n 降序，仅渲染时重排；稳定排序，同档保持 n 降序）：
  * 距离 = 由短到长 · 比赛级别 = 由易到难（桶键即中文标签，见 build_stats.py grade_key） */
 var TAB_ORDER = {
   dist: ["短距离", "英里", "中距离", "长距离"],
   grade: ["新马", "未胜利", "一胜级", "二胜级", "三胜级", "OP", "L", "Jpn1", "Jpn2", "Jpn3", "G1", "G2", "G3", "JG1", "JG2", "JG3", "其他"],
-  weight_m: ["<400", "400-410", "410-420", "420-430", "430-440", "440-450", "450-460", "460-470", "470-480", "480-490", "490-500", "500-510", "510-520", "520-530", "530-540", "540-550", ">550"],   /* 档位升序（同 build_stats.py weight_bin） */
-  weight_f: ["<400", "400-410", "410-420", "420-430", "430-440", "440-450", "450-460", "460-470", "470-480", "480-490", "490-500", "500-510", "510-520", "520-530", "530-540", "540-550", ">550"]    /* 同上（牝页签） */
+  weight: ["<400", "400-410", "410-420", "420-430", "430-440", "440-450", "450-460", "460-470", "470-480", "480-490", "490-500", "500-510", "510-520", "520-530", "530-540", "540-550", ">550"]   /* 档位升序（同 build_stats.py weight_bin；weight_m+weight_f 合并页签共用） */
 };
 var DIST_RANGE = { "短距离": "≤1400m", "英里": "1401-1800m", "中距离": "1801-2400m", "长距离": ">2400m" };
 var GEN_COLORS = ["#0aa7a0", "#0f8fd6", "#e8742a"];
@@ -177,9 +195,18 @@ var TROPHY = '<svg class="yj-trophy" viewBox="0 0 24 24" width="1em" height="1em
 function scopeKey() {
   return st.yVal === "all" ? "all" : (st.yMode === "gen" ? "g" + st.yVal : "y" + st.yVal);
 }
+/* 过滤视图键（§211）：无过滤 → ""（取切面顶层）；m 牡含セン / f 牝 / graded 重赏 / m_graded / f_graded */
+function filterKey() {
+  var k = st.sex === "m" ? "m" : st.sex === "f" ? "f" : "";
+  if (st.graded === "graded") k = k ? k + "_graded" : "graded";
+  return k;
+}
 function blkOf(vt) {
   var v = STATS.by_venue[vt];
-  return (v && v.scopes) ? (v.scopes[scopeKey()] || null) : null;
+  var b = (v && v.scopes) ? (v.scopes[scopeKey()] || null) : null;
+  if (!b) return null;
+  var fk = filterKey();
+  return fk ? ((b.filters && b.filters[fk]) || null) : b;
 }
 /* ---- 合并：勾选场地在同一切面下的计数相加 ---- */
 function sumInto(t, b) {
@@ -191,13 +218,20 @@ function baseMerged() {
   st.vts.forEach(function (vt) { var b = blkOf(vt); if (b) sumInto(t, b.base); });
   return t;
 }
+/* 维度合并（多场地相加）。体重（§212）为合并页签：源 = 后端 weight_m（牡含セン）+ weight_f（牝）两维，
+ * 按性别筛选块取数后自然只含对应性别（m 块 weight_f 为空、f 块 weight_m 为空、全量块两维合并 = 牡牝合计），
+ * 当前性别筛选已由 blkOf 决定，页面不再单独判断。 */
+var DIM_SRC = { weight: ["weight_m", "weight_f"] };
 function dimMerged(k) {
+  var srcs = DIM_SRC[k] || [k];
   var m = {};
   st.vts.forEach(function (vt) {
     var blk = blkOf(vt); if (!blk) return;
-    (blk.dims[k] || []).forEach(function (r) {
-      var t = m[r.k] || (m[r.k] = { k: r.k, n: 0, dnf: 0, exc: 0, w: 0, p2: 0, p3: 0 });
-      sumInto(t, r);
+    srcs.forEach(function (sk) {
+      (blk.dims[sk] || []).forEach(function (r) {
+        var t = m[r.k] || (m[r.k] = { k: r.k, n: 0, dnf: 0, exc: 0, w: 0, p2: 0, p3: 0 });
+        sumInto(t, r);
+      });
     });
   });
   var arr = [];
@@ -287,8 +321,7 @@ function renderRateBand() {
     cell("胜率", r.win) + cell("连对", r.ren) + cell("复胜", r.fuku);
 }
 /* ---- 工具条切面控件（生产年/自然年 + 年份值） ---- */
-function renderYseg() {
-  document.getElementById("ymodeSeg").innerHTML =
+function renderYseg() {  document.getElementById("ymodeSeg").innerHTML =
     '<button type="button" data-m="gen" data-on="' + (st.yMode === "gen" ? "true" : "false") + '" title="按产驹出生年份切分统计范围">生产年</button>' +
     '<button type="button" data-m="year" data-on="' + (st.yMode === "year" ? "true" : "false") + '" title="按比赛日历年份切分（1月1日–12月31日）">自然年</button>';
   var pre = st.yMode === "gen" ? "g" : "y";
@@ -309,6 +342,18 @@ function renderYseg() {
     seg.push('<button type="button" data-y="' + y + '" data-on="' + (st.yVal === y ? "true" : "false") + '">' + lbl + '</button>');
   });
   document.getElementById("yseg").innerHTML = seg.join("");
+}
+/* 过滤视图控件（§211）：性别（全部/牡含骟/牝）+ 重赏（全部/重赏）—— 单选 seg，
+ * 改状态后由 renderAll 全页重算（KPI / 分布 / 比率 / 曲线 / 矩阵 / 下钻 URL 同一套 blkOf） */
+function renderFilterSegs() {
+  document.getElementById("sexSeg").innerHTML = SEX_FILTERS.map(function (f) {
+    return '<button type="button" data-s="' + f.k + '" data-on="' + (st.sex === f.k ? "true" : "false") +
+      '" title="' + esc(f.tip) + '">' + f.l + '</button>';
+  }).join("");
+  document.getElementById("gradeSeg").innerHTML = GRADE_FILTERS.map(function (f) {
+    return '<button type="button" data-g="' + f.k + '" data-on="' + (st.graded === f.k ? "true" : "false") +
+      '" title="' + esc(f.tip) + '">' + f.l + '</button>';
+  }).join("");
 }
 
 /* ---- ④ 年龄成绩曲线（ECharts 定制包 · §145）----
@@ -432,7 +477,7 @@ function renderCurve() {
         if (!hit) return null;
         var f = starts(hit), r = rates(hit), sm = f < SM_F;
         var item = { value: Math.round(r[m.k] * 1000) / 10, n: f, w: hit.w, sm: sm };
-        if (sm) item.itemStyle = { color: "#fff", borderColor: colorOf(g), borderWidth: 1.5 };   /* 样本少 = 空心 */
+        if (sm) item.itemStyle = { color: "#fff", borderColor: colorOf(g), borderWidth: 1.5 };   /* 小样本 = 空心 */
         return item;
       });
       var s = {
@@ -547,7 +592,7 @@ function renderCurve() {
           out += '<div style="margin-top:2px"><i style="display:inline-block;width:9px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px;background:' + p.color + '"></i>' +
             '<span style="color:#52525b">' + (mm.gen || "") + "年世代 " + (mm.mt ? mm.mt.l : "") + "</span> " +
             "<b>" + real + "%</b>" + (p.data.over ? '<span style="color:#a1a1aa"> ▲超出上界</span>' : "") +
-            '<span style="color:#a1a1aa;margin-left:6px">出走' + p.data.n + (p.data.sm ? " · 样本少" : "") + "</span></div>";
+            '<span style="color:#a1a1aa;margin-left:6px">出走' + p.data.n + "</span></div>";
         });
         return out;
       }
@@ -629,13 +674,22 @@ function drillPairs(tab, k) {
   else if (tab === "track") pairs.push("track:" + k);
   else if (tab === "trainer") pairs.push("trainer:" + k);
   else if (tab === "jockey") pairs.push("jockey:" + k);
-  else if (tab === "weight_m") { pairs.push("weight:" + k); pairs.push("sex:牡"); pairs.push("sex:セン"); }   /* 体重·牡 = weight + 性别（含セン，与页签口径一致） */
-  else if (tab === "weight_f") { pairs.push("weight:" + k); pairs.push("sex:牝"); }
+  else if (tab === "weight") pairs.push("weight:" + k);   /* 体重（§212）= 单一页签；性别条件由下方过滤视图按当前性别筛选附带（全部=不带） */
   else if (tab === "breeder") pairs.push("breeder:" + k);
   else if (tab === "owner") pairs.push("owner:" + k);
   else return null;
+  /* 过滤视图（§211）随下钻：
+   *  性别：牡含セン / 牝 → sex:牡,sex:セン / sex:牝（「性别」页签行键本身即性别，不再加）；
+   *  重赏：grade:重赏（聚合档，races.html gradeMatches 已支持；「比赛级别」页签行键即级别，不再加——
+   *        同维多选是 OR，grade:G1 + grade:重赏 会被放宽成全部重赏） */
+  if (st.sex === "m" && tab !== "sex") { pairs.push("sex:牡"); pairs.push("sex:セン"); }
+  else if (st.sex === "f" && tab !== "sex") pairs.push("sex:牝");
+  if (st.graded === "graded" && tab !== "grade") pairs.push("grade:重赏");
   st.vts.forEach(function (v) { pairs.push("venue:" + v); });
   if (st.yVal !== "all") pairs.push((st.yMode === "gen" ? "byear:" : "year:") + st.yVal);   /* 切面随下钻 */
+  /* 去重（如体重页签在性别筛选下与过滤条件语义重叠；同维重复值没有额外语义） */
+  var seen = {};
+  pairs = pairs.filter(function (p) { if (seen[p]) return false; seen[p] = 1; return true; });
   return pairs;
 }
 function drillURL(tab, k) {
@@ -723,12 +777,11 @@ function matHtml(tab) {
   rows.forEach(function (b) {
     var r = rates(b);
     var url = drillURL(tab, b.k);
-    var sm = r.f < SM_F ? '<span class="yj-sm">样本少</span>' : "";
     var dimCls = r.f < DIM_F ? ' class="dim"' : "";
     var rowOut = Math.max(0, starts(b) - b.w - b.p2 - b.p3);
     var td = function (v) { return '<td' + dimCls + '>' + v + '</td>'; };
     html += '<tr' + (url ? ' class="yj-drill" data-href="' + esc(url) + '" title="点击查看该条件下的比赛记录"' : "") + '>' +
-      '<td class="left">' + catHtml(tab, b.k) + sm + '</td>' +
+      '<td class="left">' + catHtml(tab, b.k) + '</td>' +
       /* 出走格：--nb = 样本量条宽度（相对最大出走），CSS 侧 .st-nb 画成格内数据条 */
       '<td class="st-nb' + (r.f < DIM_F ? ' dim' : '') + '" style="--nb:' + (maxN ? Math.round(starts(b) / maxN * 100) : 0) + '%">' + starts(b) + '</td>' +
       td(b.w) +
@@ -747,14 +800,11 @@ function renderTable() {
   var tab = st.tab;
   document.getElementById("matTable").innerHTML = matHtml(tab);
   /* 数据条说明只在 PC 出现（MB 侧 .st-nb 已关掉数据条，留着等于给看不见的东西写图例） */
-  var note = '红=低于总体平均 · 绿=高于总体平均（分母=出走） · <span class="st-pc-only">出走列数据条 = 该档样本量（相对最多档） · </span>样本少 = 出走&lt;' + SM_F + " · 点击行可查看该条件下的全部比赛 · 点击表头按该列排序";
+  var note = '红=低于总体平均 · 绿=高于总体平均（分母=出走） · <span class="st-pc-only">出走列数据条 = 该档样本量（相对最多档） · </span>点击行可查看该条件下的全部比赛 · 点击表头按该列排序';
   if (tab === "trainer" || tab === "jockey") {
     note = "调教师/骑手全部列出，按出赛数从多到少。胜率受马匹实力与配对影响，仅供参考。";
-  } else if (tab === "breeder" || tab === "owner") {
-    note = "生产牧场/马主取 basic.json 现值（空值不入桶），按出赛数从多到少；受马匹实力影响，仅供参考；行可跳转比赛记录。";
-  } else if (tab === "weight_m" || tab === "weight_f") {
-    note = "体重 = 该场比赛登记的 馬体重（当日值；" + (tab === "weight_m" ? "牡，含セン" : "牝") +
-      "；400-550kg 每 10kg 一档 + <400 / >550，550 归 540-550）；空值不入桶 → 行合计 ≤ 总出走；跳转自动附带性别条件。";
+  } else if (tab === "weight") {
+    note = "体重 = 该场比赛登记的 馬体重（当日值；400-550kg 每 10kg 一档 + <400 / >550，550 归 540-550）；空值不入桶 → 行合计 ≤ 总出走；受顶部性别筛选控制（全部=牡牝合并 / 牡（含骟）/ 牝），跳转自动附带当前性别条件。";
   }
   document.getElementById("matNote").innerHTML = note;
   syncEdges();                                          /* 换页签后表宽会变（标签长短不一）→ 重判是否溢出 */
@@ -959,6 +1009,7 @@ document.getElementById("srkDivSeg").addEventListener("click", function (e) {
 /* ---- 渲染入口 ---- */
 function renderAll() {
   renderYseg();
+  renderFilterSegs();
   renderKpis(); renderDistBar(); renderRateBand();
   renderCurve();
   renderTabs(); renderTable();
@@ -995,6 +1046,23 @@ document.getElementById("yseg").addEventListener("click", function (e) {
   var btn = e.target.closest ? e.target.closest("button[data-y]") : null;
   if (!btn) return;
   st.yVal = btn.getAttribute("data-y");
+  renderAll();
+});
+/* 过滤视图（§211）：性别 / 重赏 单选；再点当前项无动作 */
+document.getElementById("sexSeg").addEventListener("click", function (e) {
+  var btn = e.target.closest ? e.target.closest("button[data-s]") : null;
+  if (!btn) return;
+  var v = btn.getAttribute("data-s");
+  if (st.sex === v) return;
+  st.sex = v;
+  renderAll();
+});
+document.getElementById("gradeSeg").addEventListener("click", function (e) {
+  var btn = e.target.closest ? e.target.closest("button[data-g]") : null;
+  if (!btn) return;
+  var v = btn.getAttribute("data-g");
+  if (st.graded === v) return;
+  st.graded = v;
   renderAll();
 });
 document.getElementById("rateSeg").addEventListener("click", function (e) {

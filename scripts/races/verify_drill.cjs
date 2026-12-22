@@ -119,6 +119,8 @@ window.YJ_GRADE = _gradeCfg.GRADE || {};
 /* 统一缓存控制器（initLibrary 主路径经 YJ.cache.fetch('bundle') 取数）+ bundle 编解码模块：
  * node 无 caches → 控制器自动走降级（fetch stub 直读），顺带覆盖降级路径本身 */
 (0, eval)(fs.readFileSync(path.join(ROOT, "front", "public", "yj-cache.js"), "utf8"));
+/* 2026-12-16 起 races.html 取数等 YJ.personNames.ready() → stub 同浏览器顺序补加载（未配置/失败也 resolve） */
+(0, eval)(fs.readFileSync(path.join(ROOT, "front", "public", "person-names.js"), "utf8"));
 (0, eval)(fs.readFileSync(path.join(ROOT, "front", "public", "race-bundle.js"), "utf8"));
 
 /* 间接 eval → 页面 var/function 落到 global（后续可读 LIB/FLT/entryVal/matchEntry） */

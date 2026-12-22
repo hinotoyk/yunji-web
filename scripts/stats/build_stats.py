@@ -24,6 +24,10 @@ TROPHY_GRADES = grade.load_grade()["GRADED"]   # 含障害重赏（2026-10）
 DIM_KEYS = ["surf", "dist", "cond", "turn", "grade", "ninki", "sex", "track", "trainer", "jockey", "mps",
             "weight_m", "weight_f", "breeder", "owner"]   # 后四为 2026-09 增补：体重按性别拆两维（m=牡含セン / f=牝，当日馬体重档）；breeder/owner=basic 现值
 VENUE_KEYS = ["中央", "地方", "海外"]
+# 过滤视图（2026-12-22 增补，stats.html 顶部工具条）：
+#   m = 牡含セン（骟马并入牡） · f = 牝 · graded = 仅重赏（TROPHY_GRADES：G1-3 / JG1-3 / Jpn1-3）
+#   m_graded / f_graded = 性别 × 重赏 交集；无过滤 = 切面顶层字段（base/dims/curve/trophies）
+FILTER_KEYS = ["m", "f", "graded", "m_graded", "f_graded"]
 
 
 def dist_bucket(d):
@@ -175,8 +179,8 @@ def bucket_dict(b):
     return {"n": b.n, "dnf": b.dnf, "exc": b.exc, "w": b.w, "p2": b.p2, "p3": b.p3}
 
 
-class Scope:
-    """一个统计切面：base + 十五维分桶 + 月龄曲线 + 重赏明细（all / yYYYY / gYYYY 共用）。"""
+class Block:
+    """一个统计块的累计器：base + 十五维分桶 + 月龄曲线 + 重赏明细。"""
 
     __slots__ = ("base", "prize", "dims", "curve", "trophies")
 
@@ -188,7 +192,7 @@ class Scope:
         self.trophies = []
 
     def feed(self, res, prize, dims, curve_key, trophy):
-        """一条记录入切面；curve_key=(gen, 月龄桶) 或 None；trophy=明细 dict 或 None。"""
+        """一条记录入块；curve_key=(gen, 月龄桶) 或 None；trophy=明细 dict 或 None。"""
         self.base.add(res)
         self.prize += prize
         for k, v in dims.items():
@@ -212,6 +216,28 @@ class Scope:
                          "pr": self.prize},
                 "dims": dims_out, "curve": curve,
                 "trophies": sorted(self.trophies, key=lambda x: x["d"])}
+
+
+class Scope:
+    """一个统计切面（all / yYYYY / gYYYY 共用）：顶层 = 无过滤全量，filters = 五个过滤视图（各自独立 Block）。"""
+
+    __slots__ = ("blocks",)
+
+    def __init__(self):
+        self.blocks = {None: Block()}
+        for fk in FILTER_KEYS:
+            self.blocks[fk] = Block()
+
+    def feed(self, res, prize, dims, curve_key, trophy, fkeys=()):
+        """一条记录同时入全量块与命中的过滤视图块（fkeys 由调用方按 性别 × 重赏 算好）。"""
+        self.blocks[None].feed(res, prize, dims, curve_key, trophy)
+        for fk in fkeys:
+            self.blocks[fk].feed(res, prize, dims, curve_key, trophy)
+
+    def out(self):
+        out = self.blocks[None].out()
+        out["filters"] = {fk: self.blocks[fk].out() for fk in FILTER_KEYS}
+        return out
 
 
 def main():
@@ -298,8 +324,10 @@ def main():
                     curve_key = (gen, am)
 
             # ── 重赏一着明细 ──
+            gcode = str(r.get("格") or "")
+            is_graded = gcode in TROPHY_GRADES
             trophy = None
-            if res == 1 and str(r.get("格") or "") in TROPHY_GRADES:
+            if res == 1 and is_graded:
                 trophy = {
                     "d": d, "id": h.get("id"),
                     "h": h.get("馬名") or r.get("出走馬名") or h.get("欧字馬名") or "",
@@ -309,6 +337,19 @@ def main():
                     "jk": str(r.get("騎手") or ""), "tr": str(r.get("調教師") or ""),
                 }
 
+            # ── 过滤视图键（性别 × 重赏）：牡含セン / 牝；重赏 = TROPHY_GRADES ──
+            fkeys = []
+            if sex in ("牡", "セン"):
+                fkeys.append("m")
+            elif sex == "牝":
+                fkeys.append("f")
+            if is_graded:
+                fkeys.append("graded")
+                if sex in ("牡", "セン"):
+                    fkeys.append("m_graded")
+                elif sex == "牝":
+                    fkeys.append("f_graded")
+
             # ── 入切面：all 必入；自然年/生产年按记录归属 ──
             targets = [scopes[vt]["all"]]
             if ykey:
@@ -316,7 +357,7 @@ def main():
             if gkey:
                 targets.append(scopes[vt].setdefault(gkey, Scope()))
             for scp in targets:
-                scp.feed(res, prize, dims, curve_key, trophy)
+                scp.feed(res, prize, dims, curve_key, trophy, fkeys)
 
     stats["horses"] = len(horses_seen)
     stats["first_date"] = min(dates, default="")

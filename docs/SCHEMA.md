@@ -360,6 +360,12 @@
     （桶键即中文标签，展示序见 stats.html TAB_ORDER.grade；下钻同 races.html gradeMatches）。
   * 重赏：GI/GII/GIII/JGI/JGII/JGIII/JpnI/JpnII/JpnIII（同 races.html「重赏」筛选 / timeline GRADED 口径；
     2026-10 起障害重赏 JGI~JGIII 计入，L/OP 仍不计）。
+  * 过滤视图（2026-12-22 增补，stats.html 顶部工具条）：每个切面在顶层（无过滤全量）之外带 filters 五个视图，
+    各自与顶层同构（base / dims / curve / trophies）：
+      m = 牡含セン（骟马并入牡；sex ∈ {牡, セン}） · f = 牝（sex = 牝） ·
+      graded = 仅重赏（格 ∈ TROPHY_GRADES，即 G1-3 / JG1-3 / Jpn1-3） ·
+      m_graded / f_graded = 性别 × 重赏交集（无记录时也输出空块，前端无需判缺键；m + f = 全量，
+      m_graded + f_graded = graded）。
   * 增补四维（2026-09，页签序：体重·牡/体重·牝在性别后，生产牧场/马主在调教师后）：
     体重 = 该场比赛登记的 馬体重（记录级当日值；按性别拆 weight_m=牡含セン / weight_f=牝 两维；
     400-550 每 10kg 一档 + <400 / >550，550 归 540-550，空体重/空性别不入桶，前端按档位升序展示）；
@@ -388,11 +394,15 @@
             "surf": [...], "dist": [...], "cond": [...], "turn": [...], "grade": [...],
             "ninki": [...], "sex": [...], "track": [...], "trainer": [...], "jockey": [...],
             "mps": [...],              # 母父（血统图 母の父 格；basic.json 母父字段）
-            "weight_m": [...], "weight_f": [...],   # 当日 馬体重 档（<400 / 400-410…540-550 / >550）；牡含セン / 牝
+            "weight_m": [...], "weight_f": [...],   # 当日 馬体重 档（<400 / 400-410…540-550 / >550）；牡含セン / 牝（stats.html 体重页签 = 两维前端合并，§212）
             "breeder": [...], "owner": [...]   # 生产牧场 / 马主（basic.json 现值）
           },
           "curve": [ { "gen": "2023", "a": 月龄, "n":..,"dnf":..,"exc":..,"w":..,"p2":..,"p3":.. } ],
-          "trophies": [ { "d","id","h","r","g","v","R","jk","tr" } ]   # 重赏一着明细，按日期升序
+          "trophies": [ { "d","id","h","r","g","v","R","jk","tr" } ],   # 重赏一着明细，按日期升序
+          "filters": {                # 过滤视图（2026-12-22）：键 = m / f / graded / m_graded / f_graded
+            "m":       { "base": {…}, "dims": {…}, "curve": […], "trophies": […] },   # 与顶层同构
+            "f": {…}, "graded": {…}, "m_graded": {…}, "f_graded": {…}
+          }
         },
         "y2025": { ... }, "y2026": { ... }, "g2023": { ... }, "g2024": { ... }
       }

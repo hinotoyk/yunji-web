@@ -6,7 +6,7 @@
  *   读源码要先跳过几十行 CSS。按 timeline-cards.css 的先例拆出。
  *
  * ★ 不要把这些规则搬进 theme.css：
- *   本文件全部是**只有 stats 页用**的选择器（.st-* 前缀 + .yj-up/.yj-down/.yj-sm），
+ *   本文件全部是**只有 stats 页用**的选择器（.st-* 前缀 + .yj-up/.yj-down），
  *   进全站 CSS 会让其余 10 个页面白下载。
  *
  * ★★ 加载顺序不保证（实测）：Vite 会把「单页独有」的 CSS chunk 排在共享 chunk（theme.css）
@@ -91,8 +91,6 @@
 /* 相对基准差色标 */
 .yj-up{color:#0b8a84;font-weight:600}
 .yj-down{color:#d64545;font-weight:600}
-/* 样本少 */
-.yj-sm{display:inline-block;margin-left:5px;padding:0 5px;border:1px solid #d9d9d9;border-radius:4px;font-size:10.5px;color:#a1a1aa;vertical-align:1px;white-space:nowrap}
 /* 出走 < DIM_F(10) 的行数字弱化（§144 修死规则）：原选择器是 `td.dim .num`，
  * 但矩阵的 <td class="dim"> 里只有裸文本、从来没有 .num 子元素 → 这条规则一直空转，
  * 低样本行的数字与正常行等权。改直接命中 td.dim（率列内的 yj-up/yj-down 自带色，仍优先生效）。 */
@@ -125,9 +123,8 @@
   /* 距离维标签强制两行：名称一行、范围一行（否则 71px 列宽把「1801-2400m」折成 3 行，行高失控） */
   .st-mat .st-c1{display:block;margin-right:0;line-height:1.3}
   .st-mat .st-c2{display:block;font-size:10px;line-height:1.3}
-  .st-mat td.st-nb{background-image:none}   /* 列宽约 30px，比例条已不可辨 → 关掉，靠「样本少」标与弱化字 */
+  .st-mat td.st-nb{background-image:none}   /* 列宽约 30px，比例条已不可辨 → 关掉，靠弱化字 */
   .st-pc-only{display:none}                 /* 数据条图例随条一起隐藏 */
-  .yj-sm{font-size:9.5px;padding:0 4px;margin-left:4px}   /* 缩小后可与类别标签同排，不再单独占一行 */
   /* 只有真溢出时才给首列投影（否则白底表格凭空多一道阴影） */
   #matWrap[data-edge=more] .st-mat th.left,
   #matWrap[data-edge=more] .st-mat td.left{box-shadow:6px 0 8px -8px rgba(0,0,0,.28)}

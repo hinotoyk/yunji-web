@@ -1,6 +1,6 @@
 /* 统计总览 · 正式数据版 冒烟断言（Node stub DOM，不动浏览器；挂 run_update --ci/--check 与 CI 门禁）
  * 三段验证：
- *   [A] data/stats.json 产物断言：meta 一致性 / by_venue×scopes（all+自然年y+生产年g）/ 十五维分桶（含 母父=血统图 母の父、体重·牡/·牝=当日馬体重档、生产牧场/马主=basic 现值）/ 月龄桶 / 重赏明细
+ *   [A] data/stats.json 产物断言：meta 一致性 / by_venue×scopes（all+自然年y+生产年g）/ 十五维分桶（含 母父=血统图 母の父、体重·牡/·牝=当日馬体重档、生产牧场/马主=basic 现值）/ 月龄桶 / 重赏明细 / filters 五过滤视图（§211）
  *   [B] 产物 ↔ data/basic.json + data/races 源数据 1:1 对账（独立第二实现，逐切面对账）
  *   [C] 页面冒烟（stub DOM + stub fetch 加载真实产物）：KPI 带 / 年龄成绩曲线 / 倾向矩阵 /
  *       场地范围组合（JRA·NAR·海外 多选，默认 JRA）/ 自然年·生产年切面切换 / 下钻 URL 生成
@@ -35,6 +35,9 @@ const weightBinOf = w => {
   return lo + "-" + (lo + 10);
 };
 const TROPHY_G = new Set(["GI", "GII", "GIII", "JGI", "JGII", "JGIII", "JpnI", "JpnII", "JpnIII"]);
+/* 过滤视图（§211，2026-12-22）：m=牡含セン / f=牝 / graded=仅重赏 / m_graded / f_graded */
+const FILTER_KEYS = ["m", "f", "graded", "m_graded", "f_graded"];
+const GRADED_LABELS = ["G1", "G2", "G3", "JG1", "JG2", "JG3", "Jpn1", "Jpn2", "Jpn3"];
 const SCOPE_RE = /^(all|y\d{4}|g\d{4})$/;
 
 console.log("[A] data/stats.json 产物断言");
@@ -120,6 +123,47 @@ console.log("[A] data/stats.json 产物断言");
         if (i && blk.trophies[i - 1].d > t.d) trBad++;
       }
       ok(trBad === 0, tag + " trophies：g∈重赏 / 字段齐全 / 按日期升序（" + blk.trophies.length + " 场）");
+
+      /* ---- 过滤视图（§211）：filters 五个块，与顶层同构；m+f=全量，graded=重赏格子集，m_graded+f_graded=graded ---- */
+      const fl = blk.filters || {};
+      ok(Object.keys(fl).sort().join(",") === FILTER_KEYS.slice().sort().join(","), tag + " filters 五块齐全（m/f/graded/m_graded/f_graded）");
+      const fbase = {}; let fBad = 0;
+      for (const fk of FILTER_KEYS) {
+        const fb = fl[fk];
+        if (!fb || !fb.base || !fb.dims || !fb.curve || !fb.trophies) { fBad++; continue; }
+        fbase[fk] = fb.base;
+        for (const k of BKEYS) if (!(Number.isInteger(fb.base[k]) && fb.base[k] >= 0)) fBad++;
+        if (!(Number.isInteger(fb.base.pr) && fb.base.pr >= 0)) fBad++;
+        if (!DIMS.every(d => Array.isArray(fb.dims[d]))) fBad++;
+        if (!Array.isArray(fb.curve) || !Array.isArray(fb.trophies)) fBad++;
+        const rBad = (rows) => rows.filter((r, i) => !r.k || !BKEYS.every(k => Number.isInteger(r[k]) && r[k] >= 0) ||
+          (i && rows[i - 1].n < r.n) || !(r.dnf + r.exc + r.w + r.p2 + r.p3 <= r.n)).length;
+        for (const d of DIMS) if (fb.dims[d] && rBad(fb.dims[d]) > 0) fBad++;
+        const csum = (fb.curve || []).reduce((a, c) => a + c.n, 0);
+        if (csum > fb.base.n) fBad++;
+        if ((fb.trophies || []).some(t => !TROPHY_G.has(t.g) || !/^\d{4}-\d{2}-\d{2}$/.test(t.d))) fBad++;
+        if ((fb.curve || []).some((c, i) => !/^\d{4}$/.test(c.gen) || !(Number.isInteger(c.a) && c.a >= 0) ||
+          (i && (fb.curve[i - 1].gen > c.gen || (fb.curve[i - 1].gen === c.gen && fb.curve[i - 1].a >= c.a))))) fBad++;
+        /* 过滤块的 sex 维与过滤口径一致：m 只出 牡/セン；f 只出 牝 */
+        const sk = (fb.dims.sex || []).map(x => x.k).sort();
+        if (fk === "m" || fk === "m_graded") { if (sk.some(x => x !== "牡" && x !== "セン")) fBad++; }
+        else if (fk === "f" || fk === "f_graded") { if (sk.some(x => x !== "牝")) fBad++; }
+      }
+      ok(fBad === 0, tag + " filters 五块结构契约（计数非负 / 15 维 / n 降序 / curve 升序 / trophies∈重赏 / 性别口径）");
+      /* m + f = 全量（base 逐键；sex 维合计已断言 == base.n → 无性别外记录） */
+      const mfOk = ["m", "f"].every(fk => fbase[fk]) &&
+        BKEYS.every(k => fbase.m[k] + fbase.f[k] === base[k]) && fbase.m.pr + fbase.f.pr === base.pr;
+      ok(mfOk, tag + " m + f = 全量（牡含セン + 牝 = 全部）");
+      /* graded = 全量 grade 维里 9 个重赏格的合计；m_graded + f_graded = graded */
+      const grRows = (blk.dims.grade || []).filter(r => GRADED_LABELS.includes(r.k));
+      const grSum = k => grRows.reduce((a, r) => a + r[k], 0);
+      const grOk = fbase.graded && BKEYS.every(k => fbase.graded[k] === grSum(k));
+      ok(grOk, tag + " graded.base = grade 维 9 个重赏格合计（n=" + (fbase.graded ? fbase.graded.n : "?") + "）");
+      ok(fbase.graded && fbase.m_graded && fbase.f_graded &&
+         BKEYS.every(k => fbase.m_graded[k] + fbase.f_graded[k] === fbase.graded[k]) &&
+         fbase.m_graded.pr + fbase.f_graded.pr === fbase.graded.pr &&
+         (fl.graded.trophies || []).length === blk.trophies.length,
+         tag + " m_graded + f_graded = graded（且重赏明细与全量一致）");
     }
   }
   ok(st.prize_total === totPr, "meta.stats.prize_total = 三分 all 切面 base.pr 之和 = " + totPr);
@@ -203,10 +247,11 @@ const cat = r => {   /* 三态分类：0=完赛 1=未完赛(中止/失格) 2=未
 };
 const nk = r => r["人気"] === "" || r["人気"] == null ? "" : Number(r["人気"]);
 
-/* ---- 从源数据独立重算（按 场地 × 切面） ---- */
+/* ---- 从源数据独立重算（按 场地 × 切面；每切面另含 filters 五过滤视图，§211） ---- */
 const exp = {};
-const newBlk = () => ({ base: { n: 0, dnf: 0, exc: 0, w: 0, p2: 0, p3: 0, pr: 0 },
+const newRaw = () => ({ base: { n: 0, dnf: 0, exc: 0, w: 0, p2: 0, p3: 0, pr: 0 },
                         dims: Object.fromEntries(DIMS.map(d => [d, {}])), curve: {}, trophies: [] });
+const newBlk = () => Object.assign(newRaw(), { filters: Object.fromEntries(FILTER_KEYS.map(k => [k, newRaw()])) });
 for (const vt of VTS) exp[vt] = { scopes: { all: newBlk() } };
 const srcMeta = { runs: 0, finished: 0, dnf: 0, exc: 0, horses: new Set(), wins: 0, trophy_wins: 0,
                   prize_total: 0, dates: [], badStr: [] };
@@ -259,15 +304,26 @@ for (const h of basic.horses) {
       const am = ageOf(ds, birth);
       if (am !== null) curveKey = gen + "/" + am;   /* 逐月一桶（同 build_stats.py） */
     }
-    const trophy = (r["結果"] === 1 && TROPHY_G.has(String(r["格"] || ""))) ? {
+    const gStr = String(r["格"] || "");
+    const isGraded = TROPHY_G.has(gStr);
+    const trophy = (r["結果"] === 1 && isGraded) ? {
       d: ds, id: h.id, h: h["馬名"] || r["出走馬名"] || h["欧字馬名"] || "",
-      r: String(r["レース名"] || ""), g: String(r["格"] || ""), v: String(r["場名"] || ""),
+      r: String(r["レース名"] || ""), g: gStr, v: String(r["場名"] || ""),
       R: r["R"] == null || r["R"] === "" ? "" : r["R"], jk: String(r["騎手"] || ""), tr: String(r["調教師"] || "")
     } : null;
+    /* 过滤视图键（同 build_stats.py）：牡含セン / 牝；重赏 = TROPHY_G 口径；交集 m_graded / f_graded */
+    const fkeys = [];
+    if (sex === "牡" || sex === "セン") fkeys.push("m");
+    else if (sex === "牝") fkeys.push("f");
+    if (isGraded) {
+      fkeys.push("graded");
+      if (sex === "牡" || sex === "セン") fkeys.push("m_graded");
+      else if (sex === "牝") fkeys.push("f_graded");
+    }
     const targets = [exp[vt].scopes.all];
     if (ykey) { const b = exp[vt].scopes[ykey] || (exp[vt].scopes[ykey] = newBlk()); targets.push(b); }
     if (gkey) { const b = exp[vt].scopes[gkey] || (exp[vt].scopes[gkey] = newBlk()); targets.push(b); }
-    for (const blk of targets) {
+    const feedBlk = (blk) => {
       const b = blk.base;
       b.n++; b.pr += pr;
       if (c === 1) b.dnf++;
@@ -295,6 +351,10 @@ for (const h of basic.horses) {
         else if (r["結果"] === 3) row.p3++;
       }
       if (trophy) blk.trophies.push(trophy);
+    };
+    for (const blk of targets) {
+      feedBlk(blk);
+      for (const fk of fkeys) feedBlk(blk.filters[fk]);
     }
   }
 }
@@ -321,7 +381,34 @@ const eqB = (a, b, where) => {
   }
   return true;
 };
-let diffCnt = 0, scopeCnt = 0;
+let diffCnt = 0, scopeCnt = 0, filterCnt = 0;
+/* 单块对账（base + 15 维 + curve + trophies）：顶层与 filters 五块共用 */
+function cmpBlk(pv, ev, tag) {
+  let bad = 0;
+  if (!eqB(pv.base, ev.base, tag + " base")) bad++;
+  if (pv.base.pr !== ev.base.pr) { ok(false, tag + " base.pr 不一致: 产物=" + pv.base.pr + " 源=" + ev.base.pr); bad++; }
+  for (const d of DIMS) {
+    const prow = Object.fromEntries((pv.dims[d] || []).map(x => [x.k, x]));
+    const erow = ev.dims[d];
+    const bkeys = new Set([...Object.keys(prow), ...Object.keys(erow)]);
+    for (const k of bkeys) {
+      if (!prow[k] || !erow[k]) { ok(false, tag + " dims." + d + " 桶「" + k + "」只存在于一边"); bad++; continue; }
+      if (!eqB(prow[k], erow[k], tag + " dims." + d + "「" + k + "」")) bad++;
+    }
+  }
+  const pcur = Object.fromEntries((pv.curve || []).map(c => [c.gen + "/" + c.a, c]));
+  const ckeys = new Set([...Object.keys(pcur), ...Object.keys(ev.curve)]);
+  for (const k of ckeys) {
+    if (!pcur[k] || !ev.curve[k]) { ok(false, tag + " curve 点「" + k + "」只存在于一边"); bad++; continue; }
+    if (!eqB(pcur[k], ev.curve[k], tag + " curve「" + k + "」")) bad++;
+  }
+  ev.trophies.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);   /* 产物按日期升序，期望先排序再比 */
+  const pick = x => ({ d: x.d, id: x.id, g: x.g, h: x.h, r: x.r, v: x.v, R: String(x.R), jk: x.jk, tr: x.tr });
+  if (JSON.stringify((pv.trophies || []).map(pick)) !== JSON.stringify(ev.trophies.map(pick))) {
+    ok(false, tag + " trophies 明细不一致"); bad++;
+  }
+  return bad;
+}
 for (const vt of VTS) {
   const pscopes = product.by_venue[vt].scopes, escopes = exp[vt].scopes;
   const keys = new Set([...Object.keys(pscopes), ...Object.keys(escopes)]);
@@ -330,30 +417,16 @@ for (const vt of VTS) {
     const pv = pscopes[sk], ev = escopes[sk];
     const tag = "[" + vt + "/" + sk + "]";
     if (!pv || !ev) { ok(false, tag + " 切面只存在于一边"); diffCnt++; continue; }
-    if (!eqB(pv.base, ev.base, tag + " base")) diffCnt++;
-    if (pv.base.pr !== ev.base.pr) { ok(false, tag + " base.pr 不一致: 产物=" + pv.base.pr + " 源=" + ev.base.pr); diffCnt++; }
-    for (const d of DIMS) {
-      const prow = Object.fromEntries((pv.dims[d] || []).map(x => [x.k, x]));
-      const erow = ev.dims[d];
-      const bkeys = new Set([...Object.keys(prow), ...Object.keys(erow)]);
-      for (const k of bkeys) {
-        if (!prow[k] || !erow[k]) { ok(false, tag + " dims." + d + " 桶「" + k + "」只存在于一边"); diffCnt++; continue; }
-        if (!eqB(prow[k], erow[k], tag + " dims." + d + "「" + k + "」")) diffCnt++;
-      }
+    diffCnt += cmpBlk(pv, ev, tag);
+    const pfl = pv.filters || {};
+    for (const fk of FILTER_KEYS) {
+      filterCnt++;
+      if (!pfl[fk] || !ev.filters[fk]) { ok(false, tag + " filters." + fk + " 只存在于一边"); diffCnt++; continue; }
+      diffCnt += cmpBlk(pfl[fk], ev.filters[fk], tag + " filters." + fk);
     }
-    const pcur = Object.fromEntries(pv.curve.map(c => [c.gen + "/" + c.a, c]));
-    const ckeys = new Set([...Object.keys(pcur), ...Object.keys(ev.curve)]);
-    for (const k of ckeys) {
-      if (!pcur[k] || !ev.curve[k]) { ok(false, tag + " curve 点「" + k + "」只存在于一边"); diffCnt++; continue; }
-      if (!eqB(pcur[k], ev.curve[k], tag + " curve「" + k + "」")) diffCnt++;
-    }
-    exp[vt].scopes[sk].trophies.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);   /* 产物按日期升序，期望先排序再比 */
-    const pt = JSON.stringify(pv.trophies.map(x => ({ d: x.d, id: x.id, g: x.g, h: x.h, r: x.r, v: x.v, R: String(x.R), jk: x.jk, tr: x.tr })));
-    const et = JSON.stringify(ev.trophies.map(x => ({ d: x.d, id: x.id, g: x.g, h: x.h, r: x.r, v: x.v, R: String(x.R), jk: x.jk, tr: x.tr })));
-    if (pt !== et) { ok(false, tag + " trophies 明细不一致"); diffCnt++; }
   }
 }
-ok(diffCnt === 0, "逐切面 1:1 对账通过（" + scopeCnt + " 个切面 × base + 十维 + curve + trophies）");
+ok(diffCnt === 0, "逐切面 1:1 对账通过（" + scopeCnt + " 个切面 × base + 十五维 + curve + trophies + " + filterCnt + " 个过滤视图）");
 
 /* ═══════════ [C] 页面冒烟（stub DOM + 真实产物；期望值从产物独立重算） ═══════════ */
 console.log("[C] stats.html 页面冒烟");
@@ -459,6 +532,8 @@ window.YJ_GRADE = _gradeCfg.GRADE || {};
 /* 页面 init 已改走 YJ.cache.fetch('stats')（12h 统一缓存）：node 无 caches → 控制器自动降级
  * 为直连 fetch stub，行为与旧版一致（同一份真实 yj-cache.js 顺带覆盖降级路径） */
 (0, eval)(fs.readFileSync(path.join(ROOT, "front", "public", "yj-cache.js"), "utf8"));
+/* 2026-12-16 起页面 init 等 YJ.personNames.ready()（跨站译名，未配置/失败也 resolve）→ stub 同加载顺序补入 */
+(0, eval)(fs.readFileSync(path.join(ROOT, "front", "public", "person-names.js"), "utf8"));
 /* ---- ECharts 桩（§145：年龄成绩曲线改 ECharts 定制包）----
  * 曲线图不再产出 SVG，无法数 <path>；改为捕获 setOption 载荷做结构断言（同 tests/leaderboard-sim.mjs 的做法）。
  * 同时记录 on() 注册的事件处理器，用于模拟图例点击。 */
@@ -484,10 +559,14 @@ eval(code);
 /* ---- 期望值工具（全部从产物独立重算；比率分母=出走） ---- */
 const byv = product.by_venue;
 const scopeBlk = (vt, sk) => byv[vt].scopes[sk] || null;
-const sumB = (vts, sk) => {
+const sumB = (vts, sk, fk) => {
   const t = { n: 0, dnf: 0, exc: 0, w: 0, p2: 0, p3: 0, pr: 0 };
-  vts.forEach(v => { const blk = scopeBlk(v, sk); if (!blk) return; const b = blk.base;
-    t.n += b.n; t.dnf += b.dnf; t.exc += b.exc; t.w += b.w; t.p2 += b.p2; t.p3 += b.p3; t.pr += b.pr || 0; });
+  vts.forEach(v => {
+    const blk = scopeBlk(v, sk); if (!blk) return;
+    const src = fk ? ((blk.filters || {})[fk] || null) : blk; if (!src) return;
+    const b = src.base;
+    t.n += b.n; t.dnf += b.dnf; t.exc += b.exc; t.w += b.w; t.p2 += b.p2; t.p3 += b.p3; t.pr += b.pr || 0;
+  });
   return t;
 };
 const startsOf = b => b.n - b.exc;                       /* 出走 = 比率分母 */
@@ -501,7 +580,7 @@ const manYenOf = pr => {
 const click = (id, attr) => {
   const h = els[id].handlers.click;
   if (!h || !h.length) return;
-  h[h.length - 1].call(els[id], { target: { closest: sel => /(button\[data-(v|g|tab|m|y|r)\]|th\[data-sk\])/.test(sel)
+  h[h.length - 1].call(els[id], { target: { closest: sel => /(button\[data-(v|g|s|tab|m|y|r)\]|th\[data-sk\])/.test(sel)
     ? { getAttribute: () => attr, setAttribute: (k, v) => {} } : null } });
 };
 const kpiV = label => {
@@ -631,17 +710,20 @@ setTimeout(function () {
   ok(ecOpt().series.length === GENS.length && String(els["rateSeg"]._html).includes('data-r="win" data-on="true"') && String(els["rateSeg"]._html).includes('data-r="fuku" data-on="false"'),
     "回默认：仅 胜率 " + GENS.length + " 条系列");
 
-  console.log("[C3] 倾向矩阵（15 页签 + 库内基准 + 下钻 URL）");
-  ok((String(els["matTabs"]._html).match(/data-tab=/g) || []).length === 15, "矩阵 15 页签");
+  console.log("[C3] 倾向矩阵（14 页签 + 库内基准 + 下钻 URL）");
+  ok((String(els["matTabs"]._html).match(/data-tab=/g) || []).length === 14, "矩阵 14 页签");
   const tabSeq = (String(els["matTabs"]._html).match(/data-tab="[a-z_]+"/g) || []).map(s => s.slice(10, -1));
-  ok(tabSeq.join(",") === "dist,track,grade,surf,cond,ninki,sex,weight_m,weight_f,turn,mps,jockey,trainer,breeder,owner",
-    "页签序 = 用户定稿（距离/竞马场/比赛级别/跑道/马场/人气/性别/体重·牡/体重·牝/赛道方向/母父/骑手/调教师/生产牧场/马主）");
-  ok(["体重·牡", "体重·牝", "生产牧场", "马主"].every(l => String(els["matTabs"]._html).includes(">" + l + "<")),
-    "增补页签：体重·牡/体重·牝（性别后）· 生产牧场/马主（调教师后）");
+  ok(tabSeq.join(",") === "dist,track,grade,surf,cond,ninki,sex,weight,turn,mps,jockey,trainer,breeder,owner",
+    "页签序 = 用户定稿（距离/竞马场/比赛级别/跑道/马场/人气/性别/体重/赛道方向/母父/骑手/调教师/生产牧场/马主）");
+  ok(["体重", "生产牧场", "马主"].every(l => String(els["matTabs"]._html).includes(">" + l + "<")) &&
+     !String(els["matTabs"]._html).includes("体重·牡") && !String(els["matTabs"]._html).includes("体重·牝"),
+    "§212 体重·牡/·牝 合并为单一「体重」页签（性别后）· 生产牧场/马主（调教师后）");
   ok(html.includes('id="matWrap"') && code.includes("applyMatScroll") && code.includes('matHtml("ninki")'),
     "倾向矩阵滚动容器：max-height = 人气完整展示高度（更矮收缩 · 更高竖向滚动，离屏实测）");
   const mt = String(els["matTable"]._html);
   ok(mt.includes("总体平均") && mt.includes(pctOf(r0.win)), "基准顶行 = 总体平均胜率 " + pctOf(r0.win) + "（分母=出走）");
+  ok(!mt.includes("样本少") && !mt.includes("yj-sm") && !String(els["matNote"]._html).includes("样本少"),
+    "§213 矩阵不再输出「样本少」小标（页脚说明同步去掉图例）");
   ok(mt.includes("2着") && mt.includes("3着") && mt.includes("着外"), "着别列：1/2/3着 + 着外");
   ok(mt.includes("<td>" + (startsOf(b0) - b0.w - b0.p2 - b0.p3) + "</td>"),
     "基准行着外 = " + (startsOf(b0) - b0.w - b0.p2 - b0.p3) + "（出走口径含未完赛 → 出走列 = 前三 + 着外）");
@@ -724,22 +806,51 @@ setTimeout(function () {
     "母父页签：" + mpsTop.k + " 行出走 " + (mpsTop.n - mpsTop.exc) + "（" + mpsRows.length + " 个桶，按出赛数降序）");
   ok(mtMps.includes('data-href="races.html?f=' + encodeURIComponent("mps:" + mpsTop.k + ",venue:中央") + '"'),
     "母父行下钻 = mps:" + mpsTop.k);
-  click("matTabs", "weight_m");
+  /* §212 体重合并页签：全部性别 = weight_m + weight_f 合并；受顶部性别筛选控制；下钻按性别筛选附带 sex */
+  const wDims = byv["中央"].scopes.all.dims;
+  const wMerge = {};
+  const sumRow = (t, r) => { ["n", "dnf", "exc", "w", "p2", "p3"].forEach(k => { t[k] += r[k]; }); };
+  [...wDims.weight_m, ...wDims.weight_f].forEach(r => {
+    const t = wMerge[r.k] || (wMerge[r.k] = { k: r.k, n: 0, dnf: 0, exc: 0, w: 0, p2: 0, p3: 0 });
+    sumRow(t, r);
+  });
+  const wM = Object.fromEntries(wDims.weight_m.map(r => [r.k, r])), wF = Object.fromEntries(wDims.weight_f.map(r => [r.k, r]));
+  const wKeys = Object.keys(wMerge).sort((a, b) => wMerge[b].n - wMerge[a].n);
+  const wTopK = wKeys.find(k => wM[k] && wF[k]) || wKeys[0];
+  click("matTabs", "weight");
+  const mtWt = String(els["matTable"]._html);
+  const wTop = wMerge[wTopK];
+  const wRow = rowHtml(escHtml(wTopK));
+  ok(wTop && new RegExp(">" + escHtml(wTopK) + "(<span[^>]*>样本少</span>)?</td><td[^>]*>" + (wTop.n - wTop.exc) + "</td><td[^>]*>" + wTop.w + "</td>").test(wRow),
+    "体重页签（性别=全部）= weight_m + weight_f 合并：档 " + wTopK + " 出走 " + (wTop.n - wTop.exc) + "（牡 " + ((wM[wTopK] || {}).n || 0) + " + 牝 " + ((wF[wTopK] || {}).n || 0) + "）");
+  ok(wRow.includes('data-href="races.html?f=' + encodeURIComponent("weight:" + wTopK + ",venue:中央") + '"') &&
+     !mtWt.includes(encodeURIComponent("sex:")),
+    "体重页签（性别=全部）行下钻 = weight:<档> + venue（不带 sex 条件）");
+  click("sexSeg", "m");
+  const mWDim = byv["中央"].scopes.all.filters.m.dims.weight_m;
+  const mWTop = mWDim[0];
   const mtWm = String(els["matTable"]._html);
-  ok(/data-href="races\.html\?f=weight%3A/.test(mtWm) && mtWm.includes(encodeURIComponent("sex:牡")) && mtWm.includes(encodeURIComponent("sex:セン")),
-    "体重·牡 行下钻 = weight:<档> + sex:牡,sex:セン（口径随页签）");
-  click("matTabs", "weight_f");
+  ok(mWTop && mtWm.includes('data-href="races.html?f=' + encodeURIComponent("weight:" + mWTop.k + ",sex:牡,sex:セン,venue:中央") + '"'),
+    "体重页签受性别筛选控制：牡（含骟）→ 仅 weight_m，下钻 weight:<档> + sex:牡,sex:セン");
+  click("sexSeg", "f");
+  const fWDim = byv["中央"].scopes.all.filters.f.dims.weight_f;
+  const fWTop = fWDim[0];
   const mtWf = String(els["matTable"]._html);
-  ok(/data-href="races\.html\?f=weight%3A/.test(mtWf) && mtWf.includes(encodeURIComponent("sex:牝")) && !mtWf.includes(encodeURIComponent("sex:セン")),
-    "体重·牝 行下钻 = weight:<档> + sex:牝");
+  ok(fWTop && mtWf.includes('data-href="races.html?f=' + encodeURIComponent("weight:" + fWTop.k + ",sex:牝,venue:中央") + '"') &&
+     !mtWf.includes(encodeURIComponent("sex:セン")),
+    "体重页签受性别筛选控制：牝 → 仅 weight_f，下钻 weight:<档> + sex:牝");
+  click("sexSeg", "all");
   click("matTabs", "breeder");
   const brRow = byv["中央"].scopes.all.dims.breeder[0];
   ok(brRow && String(els["matTable"]._html).includes('data-href="races.html?f=' + encodeURIComponent("breeder:" + brRow.k + ",venue:中央") + '"'),
     "生产牧场行下钻 = breeder:" + (brRow && brRow.k));
+  ok(!String(els["matNote"]._html).includes("basic.json 现值") && String(els["matNote"]._html).includes("点击表头按该列排序"),
+    "§213 生产牧场/马主页签去掉专属说明，回落通用页脚说明");
   click("matTabs", "owner");
   const owRow = byv["中央"].scopes.all.dims.owner[0];
   ok(owRow && String(els["matTable"]._html).includes('data-href="races.html?f=' + encodeURIComponent("owner:" + owRow.k + ",venue:中央") + '"'),
     "马主行下钻 = owner:" + (owRow && owRow.k));
+  ok(!String(els["matNote"]._html).includes("basic.json 现值"), "§213 马主页签同样无专属说明");
   click("matTabs", "grade");
 
   click("matTable", "win");
@@ -798,9 +909,66 @@ setTimeout(function () {
   const mtGr2 = String(els["matTable"]._html);
   ok(mtGr2.includes('data-href="races.html?f=' + encodeURIComponent("grade:新马,venue:中央") + '"'), "回 JRA 后 新马下钻仅 venue:中央");
 
+  console.log("[C7] 性别 / 重赏 过滤（§211：牡含セン · 牝 · 重赏=G1-3+JG1-3+Jpn1-3）");
+  const sexHtml = String(els["sexSeg"]._html);
+  ok(sexHtml.includes('data-s="all" data-on="true"') && sexHtml.includes('data-s="m" data-on="false"') &&
+     sexHtml.includes('data-s="f" data-on="false"') && sexHtml.includes("牡（含骟）") && sexHtml.includes(">牝<"),
+    "性别 seg：全部 / 牡（含骟） / 牝（默认全部）");
+  const grHtml = String(els["gradeSeg"]._html);
+  ok(grHtml.includes('data-g="all" data-on="true"') && grHtml.includes('data-g="graded" data-on="false"') && grHtml.includes(">重赏<"),
+    "重赏 seg：全部 / 重赏（默认全部）");
+  const allBlk = byv["中央"].scopes.all;
+  click("sexSeg", "m");
+  const bM = sumB(["中央"], "all", "m");
+  ok(kpiBrk() === "[" + brk4(bM).join("-") + "]" && kpiV("总赏金") === manYenOf(bM.pr),
+    "性别=牡（含骟）→ 通算战绩 [" + brk4(bM).join("-") + "]（= 牡 + セン，总赏金联动）");
+  click("matTabs", "sex");
+  const mtSexM = String(els["matTable"]._html);
+  ok(mtSexM.includes('data-href="races.html?f=' + encodeURIComponent("sex:牡,venue:中央") + '"') &&
+     mtSexM.includes('data-href="races.html?f=' + encodeURIComponent("sex:セン,venue:中央") + '"') && !mtSexM.includes(">牝"),
+    "性别页签在 牡（含骟）过滤下只出 牡/セン 两行，下钻不被过滤条件放宽（sex:牡 / sex:セン）");
+  click("matTabs", "grade");
+  const mGrd = allBlk.filters.m.dims.grade;
+  const gMk = mGrd.find(x => GRADED_LABELS.includes(x.k) && x.w > 0) || mGrd.find(x => GRADED_LABELS.includes(x.k));
+  ok(gMk && String(els["matTable"]._html).includes('data-href="races.html?f=' + encodeURIComponent("grade:" + gMk.k + ",sex:牡,sex:セン,venue:中央") + '"'),
+    "比赛级别页签下钻随性别过滤附带 sex:牡,sex:セン（" + (gMk ? gMk.k : "?") + " 行）");
+  click("gradeSeg", "graded");
+  const bMG = sumB(["中央"], "all", "m_graded");
+  const trMG = allBlk.filters.m_graded.trophies.length;
+  ok(kpiBrk() === "[" + brk4(bMG).join("-") + "]" && new RegExp("</span>" + trMG + "$").test(String(kpiV("重赏胜利") || "")),
+    "牡（含骟）+ 重赏 → 通算战绩 [" + brk4(bMG).join("-") + "]（仅重赏场次；重赏胜利 " + trMG + "）");
+  click("matTabs", "dist");
+  const md = allBlk.filters.m_graded.dims.dist[0];
+  ok(md && String(els["matTable"]._html).includes('data-href="races.html?f=' + encodeURIComponent("dist:" + md.k + ",sex:牡,sex:セン,grade:重赏,venue:中央") + '"'),
+    "非级别页签下钻附带 grade:重赏（" + (md ? md.k : "?") + " 行）");
+  click("sexSeg", "f");
+  const bFG = sumB(["中央"], "all", "f_graded");
+  ok(kpiBrk() === "[" + brk4(bFG).join("-") + "]" && String(els["sexSeg"]._html).includes('data-s="f" data-on="true"'),
+    "牝 + 重赏 → 通算战绩 [" + brk4(bFG).join("-") + "]");
+  const fd = allBlk.filters.f_graded.dims.dist[0];
+  ok(fd && String(els["matTable"]._html).includes('data-href="races.html?f=' + encodeURIComponent("dist:" + fd.k + ",sex:牝,grade:重赏,venue:中央") + '"'),
+    "牝 + 重赏下钻 = dist + sex:牝 + grade:重赏");
+  click("gradeSeg", "all");
+  const bF = sumB(["中央"], "all", "f");
+  ok(kpiBrk() === "[" + brk4(bF).join("-") + "]" && !String(els["matTable"]._html).includes(encodeURIComponent("grade:重赏")),
+    "关重赏（保留 牝）→ 通算战绩 [" + brk4(bF).join("-") + "]，下钻不再带 grade:重赏");
+  click("sexSeg", "all");
+  ok(kpiBrk() === "[" + brk4(sumB(["中央"], "all")).join("-") + "]" && String(els["sexSeg"]._html).includes('data-s="all" data-on="true"'),
+    "性别回全部 → 通算战绩回到全量 [" + brk4(sumB(["中央"], "all")).join("-") + "]");
+  click("gradeSeg", "graded");
+  ok(kpiBrk() === "[" + brk4(sumB(["中央"], "all", "graded")).join("-") + "]", "仅重赏（性别=全部）→ 通算战绩 [" + brk4(sumB(["中央"], "all", "graded")).join("-") + "]");
+  click("matTabs", "grade");
+  const mtAllGr = String(els["matTable"]._html);
+  ok(!mtAllGr.includes(">未胜利") && GRADED_LABELS.filter(k => allBlk.filters.graded.dims.grade.some(x => x.k === k)).every(k => mtAllGr.includes(">" + k)),
+    "仅重赏时比赛级别页签只剩重赏格（无 未胜利 等班赛行）");
+  click("gradeSeg", "all");
+  ok(kpiBrk() === "[" + brk4(sumB(["中央"], "all")).join("-") + "]", "重赏回全部 → 复原");
+
   console.log("[C6] 补充（§135 重赏之路模块删除后收口）");
   ok(!html.includes("重赏之路") && !html.includes("gradedProg") && !html.includes("gradedList") && !code.includes("renderGraded") && !html.includes("st-gline"),
     "重赏之路模块已删：页面 HTML/CSS/JS 零残留（§135）");
+  ok(!html.includes("样本少") && !pageCss.includes(".yj-sm") && !pageCss.includes("样本少"),
+    "§213 「样本少」标签与 .yj-sm 样式零残留（页面 / stats-page.css）");
 }, 0);
 
 /* 汇总 */
