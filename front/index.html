@@ -30,8 +30,14 @@
      postMessage 给外壳，由外壳在顶层文档渲染 → 遮罩真正全屏。渲染依赖：
      yj-util(esc) + pedigree(openModal) + lightbox(照片放大，§149.3)。直开子页（无外壳）时各页自行本地兜底。
      ★ yj-util 保持同步执行（§160）：body 末尾的内联脚本要在启动期调 YJ.util.editUnlocked() 判编辑模式，
-       defer 会排到内联脚本之后 → 外壳取不到 YJ.util。pedigree/lightbox 仍 defer（本就晚于它）。 -->
+       defer 会排到内联脚本之后 → 外壳取不到 YJ.util。pedigree/lightbox 仍 defer（本就晚于它）。
+     ★ 跨站马名译名（2026-12-25）：外壳渲染的血统弹窗也要走译名——补 data-config（YJ_DATA.remote.mm）
+       + yj-cache（localStorage 与 iframe 同源共享，字典免二次下载）+ horse-names（hit()）；
+       pedigree.js 的 openModal 渲染前等 ready()，三者缺一 → fail-closed 原文。 -->
 <script src="yj-util.js"></script>
+<script src="data-config.js"></script>
+<script src="yj-cache.js" defer></script>
+<script src="horse-names.js" defer></script>
 <script src="pedigree.js" defer></script>
 <script src="lightbox.js" defer></script>
 <!-- 「站群导航」友链挂载点（注册表 = config/friend-links.json → 构建注入 YJ_FRIENDS）：

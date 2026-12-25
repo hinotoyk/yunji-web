@@ -190,7 +190,18 @@ YJ.pedigree = (function () {
   }
 
   /* 弹窗 */
+  /* openModal 入口（2026-12-25 外壳版弹窗）：profile 等页在有外壳时 postMessage 给父页，
+   * 由**外壳 index.html** 调本函数渲染——渲染上下文 ≠ iframe 页。外壳已引 horse-names.js
+   * （+data-config/yj-cache），这里渲染前等字典就绪；字典常经 yj-cache 的 localStorage
+   * 命中（iframe 取过的同 URL），秒回。未引该模块 → 直接渲染（fail-closed 原文）。 */
   function openModal(ped, title) {
+    var render = function () { openModalNow(ped, title); };
+    if (typeof window !== "undefined" && window.YJ && YJ.horseNames) {
+      YJ.horseNames.ready().then(render);
+    } else render();
+  }
+
+  function openModalNow(ped, title) {
     var ov = document.createElement("div");
     ov.className = "pg-overlay fixed inset-0 z-200 flex items-center justify-center bg-black/40 p-4";
     ov.innerHTML =
@@ -351,5 +362,5 @@ document.addEventListener("click", function (e) {
   st.textContent = css;
   document.head.appendChild(st);
 
-  return { load, simpleHTML, simpleFoot, contentHeight, fullHTML, openModal, bindSimple, parseCross };
+  return { load, simpleHTML, simpleFoot, contentHeight, fullHTML, openModal, openModalNow, bindSimple, parseCross };
 })();
