@@ -8,7 +8,7 @@
  * 漏字 = 新数据带来的汉字未进子集时，按 body 字体栈尾（Noto Sans CJK SC / PingFang SC / Microsoft YaHei）降级，不出豆腐块
  * 重算 = npm run build 自动（字符集变了才真跑子集化）；强制重算 FONT_GEN=force npm run build
  * ============================================================ */
-/* yj-font: v=3 hash=de3b8f6e70bbad58 chars=2432 in_src=2394 glyphs=3098 flavor=woff2 bytes=715956 wght=300-700 src=NotoSansSC-VF.ttf tool=fontTools4.69.1 at=2026-12-24T02:47:25Z */
+/* yj-font: v=3 hash=de3b8f6e70bbad58 chars=2432 in_src=2394 glyphs=3098 flavor=woff2 bytes=715892 wght=300-700 src=NotoSansSC-VF.ttf tool=fontTools4.69.1 at=2026-12-25T02:44:21Z */
 @font-face {
   font-family: 'Noto Sans SC';
   font-style: normal;
