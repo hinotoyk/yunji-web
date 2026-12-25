@@ -49,10 +49,10 @@ YJ.pedigree = (function () {
     return arr.filter(Boolean).join(" · ");
   }
 
-  /* クロス名（2026-12-25）：parseCross 的 short 已剥国别后缀，直接查字典；
-   * クロ斯串不带出生年，同名多匹时 hit() 自然回退原文。 */
-  function crossHit(short) {
-    return (window.YJ && YJ.horseNames) ? YJ.horseNames.hit(short, null) : null;
+  /* クロス名（2026-12-25）：传带国别后缀的全名（x.name）——后缀是同名马的
+   * 国别消歧信号（hit() 内部处理）；クロス串不带出生年，全靠国别分层。 */
+  function crossHit(name) {
+    return (window.YJ && YJ.horseNames) ? YJ.horseNames.hit(name, null) : null;
   }
 
   /* 单元格：保留国籍后缀，显示年/毛色；深代年/毛色放名字后同行
@@ -113,7 +113,7 @@ YJ.pedigree = (function () {
       : "";
     var rows = items.length
       ? '<div class="pcross">' + items.map(function (x) {
-          var h = crossHit(x.short);
+          var h = crossHit(x.name);
           return '<div title="' + esc((h ? h.sc + " · " : "") + x.name + " ：" + x.code) + '"><span>' + esc(h ? h.sc : x.short) + '</span><i>' + esc(x.code) + '</i></div>';
         }).join("") + '</div>'
       : '<div class="pcross"><div class="pnone">无クロス</div></div>';
@@ -172,7 +172,7 @@ YJ.pedigree = (function () {
     if (ped && ped.cross) {
       var citems = parseCross(ped.cross);
       var chtml = citems.length ? citems.map(function (x) {
-        var h = crossHit(x.short);
+        var h = crossHit(x.name);
         return h
           ? '<span class="mcross" title="' + esc(x.name + " ：" + x.code) + '"><ruby>' + esc(h.sc) + '<rt>' + esc(x.name) + '</rt></ruby><i class="mcode">' + esc(x.code) + '</i></span>'
           : '<span class="mcross" title="' + esc(x.name + " ：" + x.code) + '"><span>' + esc(x.name) + '</span><i class="mcode">' + esc(x.code) + '</i></span>';

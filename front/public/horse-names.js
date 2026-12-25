@@ -14,8 +14,11 @@
  *   语义；经 YJ.cache 的 `horseNames` 条目缓存（12h，SWR）。
  *
  * 重名处理（同名马不同匹）：
- *   - 同一别名指向多匹马 → 用 yunji 节点自带的出生年（year）对字典
- *     birth_year 精确过滤，唯一命中才采用；
+ *   - 同一别名指向多匹马 → 先按**国别**过滤，再按 yunji 节点自带的出生年
+ *     （year）对字典 birth_year 精确过滤，唯一命中才采用；
+ *   - 国别信号 = 名字尾部后缀（`ヒシマサル(USA)` → USA / `ヒシマサル` 无后缀
+ *     → JBIS 惯例 = 日本产，优先 JPN），后缀 JBIS 码与字典 origin（ISO 3166-1
+ *     alpha-3）经 ORIGIN_MAP 换算；
  *   - 过滤后仍不唯一 / 无年份 → 不映射，回退原文（宁可不出译名，不出错名）。
  *
  * 用法：
@@ -30,9 +33,25 @@ window.YJ = window.YJ || {};
 YJ.horseNames = (function () {
   "use strict";
 
-  var MAP = null;       /* { folded: [{sc, hk, birth_year, jbis_id, uid}] } */
+  var MAP = null;       /* { folded: [{sc, hk, birth_year, jbis_id, origin, uid}] } */
   var PROMISE = null;
-  var SUFFIX = /\s*\([A-Z]{2,3}\)$/;   /* 国别后缀：(USA) / (IRE) / (GER) … */
+  var SUFFIX = /\s*\(([A-Z]{2,3})\)$/;   /* 国别后缀：(USA) / (IRE) / (GER) … */
+
+  /* 后缀 JBIS 码 → 字典 origin（ISO 3166-1 alpha-3）。两套码都收：
+   * yunji 数据用 JBIS 惯例（GB/IRE/SAF/GER/NZ/BRZ/ITY/CHI/URU…），
+   * 字典 origin 用 ISO（GBR/IRL/ZAF/DEU/NZL/BRA/ITA/CHL/URY…）。 */
+  var ORIGIN_MAP = {
+    USA:"USA", GBR:"GBR", GB:"GBR", IRL:"IRL", IRE:"IRL", AUS:"AUS",
+    FRA:"FRA", FR:"FRA", DEU:"DEU", GER:"DEU",
+    ZAF:"ZAF", SAF:"ZAF", NZL:"NZL", NZ:"NZL", HKG:"HKG", HK:"HKG",
+    ARG:"ARG", KOR:"KOR", SGP:"SGP", SIN:"SGP", BRA:"BRA", BRZ:"BRA",
+    CAN:"CAN", CHL:"CHL", CHI:"CHL", ITA:"ITA", ITY:"ITA", SWE:"SWE",
+    TUR:"TUR", PER:"PER", CZE:"CZE", ESP:"ESP", SPA:"ESP", AUT:"AUT",
+    HRV:"HRV", CRO:"CRO", DNK:"DNK", DEN:"DEN", HUN:"HUN", SAU:"SAU",
+    BEL:"BEL", NLD:"NLD", NED:"NED", MAR:"MAR", POL:"POL", JPN:"JPN",
+    MEX:"MEX", URY:"URY", URU:"URY"
+  };
+
 
   function fold(s) {
     var t = String(s == null ? "" : s);
@@ -53,7 +72,7 @@ YJ.horseNames = (function () {
         var arr = out[k] || (out[k] = []);
         var seen = false;
         for (var m = 0; m < arr.length; m++) { if (arr[m].uid === h.uid) { seen = true; break; } }
-        if (!seen) arr.push({ sc: h.sc, hk: h.hk, birth_year: h.birth_year || null, jbis_id: h.jbis_id || null, uid: h.uid });
+        if (!seen) arr.push({ sc: h.sc, hk: h.hk, birth_year: h.birth_year || null, jbis_id: h.jbis_id || null, origin: h.origin || null, uid: h.uid });
       }
     }
     return out;
@@ -86,22 +105,48 @@ YJ.horseNames = (function () {
     return PROMISE;
   }
 
+  /* 出生年过滤：arr 里 birth_year === y 的唯一命中才返回，否则 null */
+  function byYear(arr, year) {
+    if (year == null || year === "") return null;
+    var y = parseInt(String(year).slice(0, 4), 10);
+    if (y !== y) return null;   /* NaN 即 parseInt 失败则跳过 */
+    var m = [];
+    for (var i = 0; i < arr.length; i++) if (arr[i].birth_year === y) m.push(arr[i]);
+    return m.length === 1 ? m[0] : null;
+  }
+
+  /* 国别过滤：origin 与目标一致的候选；无一致者返回 null（调用方回退全量） */
+  function byOrigin(arr, target) {
+    if (!target) return null;
+    var m = [];
+    for (var i = 0; i < arr.length; i++) if (arr[i].origin === target) m.push(arr[i]);
+    return m.length ? m : null;
+  }
+
   function hit(raw, year) {
     if (raw == null || !MAP) return null;
-    var s = String(raw).replace(SUFFIX, "");
-    var arr = MAP[fold(s)];
+    var s = String(raw);
+    var sm = s.match(SUFFIX);           /* 抓后缀国别码（仅查询用，原文不动） */
+    var code = sm ? sm[1] : null;
+    var arr = MAP[fold(s.replace(SUFFIX, ""))];
     if (!arr || !arr.length) return null;
     if (arr.length === 1) return arr[0];
-    /* 同名多匹 → 出生年过滤，唯一命中才采用 */
-    if (year != null && year !== "") {
-      var y = parseInt(String(year).slice(0, 4), 10);
-      if (y === y) {   /* NaN 即 parseInt 失败则跳过 */
-        var m = [];
-        for (var i = 0; i < arr.length; i++) if (arr[i].birth_year === y) m.push(arr[i]);
-        if (m.length === 1) return m[0];
+    /* 同名多匹 → 两级消歧：出生年（精确，最强信号）→ 国别（后缀码；
+     * 无后缀按 JBIS 惯例优先日本产）。每级唯一命中即采用；
+     * 国别过滤落空回退全量出生年，仍不唯一 → 原文。 */
+    if (code) {
+      var sub = byOrigin(arr, ORIGIN_MAP[code]);
+      if (sub) {
+        var hitY = byYear(sub, year);
+        if (hitY) return hitY;
+        if (sub.length === 1) return sub[0];   /* 国别唯一：后缀即身份信号 */
       }
+      return byYear(arr, year);                /* 后缀码认不出/落空 → 只剩年份 */
     }
-    return null;
+    var hitY2 = byYear(arr, year);
+    if (hitY2) return hitY2;
+    var jpn = byOrigin(arr, "JPN");
+    return (jpn && jpn.length === 1) ? jpn[0] : null;
   }
 
   function cn(raw, year) {
