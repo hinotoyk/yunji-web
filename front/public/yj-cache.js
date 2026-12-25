@@ -70,6 +70,12 @@ YJ.cache = (function () {
     personNames: { ttl: TTL_DEF, url: function () {
       var base = (window.YJ_DATA && YJ_DATA.remote && YJ_DATA.remote.mm) || "";
       return base ? base.replace(/\/?$/, "/") + "data/cross/person-names.json" : "";
+    } },
+    /* 跨站马名译名（2026-12-25）：maming-tongyi 发布的马名字典（cross/horse-names.json）。
+     * 消费方 horse-names.js（血统图 ruby 注音式译名），fail-closed 语义同 personNames。 */
+    horseNames: { ttl: TTL_DEF, url: function () {
+      var base = (window.YJ_DATA && YJ_DATA.remote && YJ_DATA.remote.mm) || "";
+      return base ? base.replace(/\/?$/, "/") + "data/cross/horse-names.json" : "";
     } }
   };
 

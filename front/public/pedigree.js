@@ -25,7 +25,34 @@ YJ.pedigree = (function () {
           if (!r.ok) throw new Error("HTTP " + r.status);
           return r.json();
         });
+    /* 跨站马名译名（horse-names.js）：渲染前等字典就绪（未引该模块/加载失败也 resolve，fail-closed）。
+     * cell() 是同步取值，就绪时机必须在这里统一兜住——两页（pedigree/profile）都经 load() 取数。 */
+    if (typeof window !== "undefined" && window.YJ && YJ.horseNames) {
+      p = p.then(function (d) { return YJ.horseNames.ready().then(function () { return d; }); });
+    }
     return p.then(function (d) { cache[key] = d; return d; });
+  }
+
+  /* 马名渲染：命中 maming-tongyi 马名字典 → ruby 注音式（译名为主，原名注上方）；
+   * 未命中 / 字典未就绪 / 同名消歧失败 → 原文，fail-closed。title 悬浮补译名。 */
+  function nameHTML(n) {
+    var raw = esc(n.name);
+    var h = (window.YJ && YJ.horseNames) ? YJ.horseNames.hit(n.name, n.year) : null;
+    if (!h) return raw;
+    return '<ruby>' + esc(h.sc) + '<rt>' + raw + '</rt></ruby>';
+  }
+  function nameTitle(n) {
+    var h = (window.YJ && YJ.horseNames) ? YJ.horseNames.hit(n.name, n.year) : null;
+    var arr = h ? [h.sc + "（译名）", n.name] : [n.name];
+    if (n.year) arr.push(n.year + "年生");
+    if (n.color) arr.push(n.color);
+    return arr.filter(Boolean).join(" · ");
+  }
+
+  /* クロス名（2026-12-25）：parseCross 的 short 已剥国别后缀，直接查字典；
+   * クロ斯串不带出生年，同名多匹时 hit() 自然回退原文。 */
+  function crossHit(short) {
+    return (window.YJ && YJ.horseNames) ? YJ.horseNames.hit(short, null) : null;
   }
 
   /* 单元格：保留国籍后缀，显示年/毛色；深代年/毛色放名字后同行
@@ -42,8 +69,8 @@ YJ.pedigree = (function () {
      * 简约 2 代网格整卡点击 = 弹完整 5 代，不抢）；hover 提亮样式见下方注入 CSS */
     var pid = n.id ? ' data-pid="' + esc(n.id) + '"' : "";
     return '<div class="pcell ' + cls + inline + '" style="grid-row:' + rs + '/' + re + ';font-size:' + fs + 'px"' + pid + ' title="' +
-      esc([n.name, n.year ? n.year + "年生" : "", n.color].filter(Boolean).join(" · ")) + '">' +
-      '<span class="name">' + esc(n.name) + '</span>' +
+      esc(nameTitle(n)) + '">' +
+      '<span class="name">' + nameHTML(n) + '</span>' +
       (meta ? '<span class="meta">' + esc(meta) + '</span>' : '') +
     '</div>';
   }
@@ -86,7 +113,8 @@ YJ.pedigree = (function () {
       : "";
     var rows = items.length
       ? '<div class="pcross">' + items.map(function (x) {
-          return '<div title="' + esc(x.name + " ：" + x.code) + '"><span>' + esc(x.short) + '</span><i>' + esc(x.code) + '</i></div>';
+          var h = crossHit(x.short);
+          return '<div title="' + esc((h ? h.sc + " · " : "") + x.name + " ：" + x.code) + '"><span>' + esc(h ? h.sc : x.short) + '</span><i>' + esc(x.code) + '</i></div>';
         }).join("") + '</div>'
       : '<div class="pcross"><div class="pnone">无クロス</div></div>';
     /* 头部只留「FNo 胶囊 + 完整 5 代入口」两项并排：原先的「クロス」标签已删（祖先列表本身自明），
@@ -138,8 +166,22 @@ YJ.pedigree = (function () {
     var f = p.父 || [], m = p.母 || [];
     var foot = [];
     if (ped && ped.fno) foot.push('<span class="flex gap-1.5"><b class="font-semibold text-primary">FNo</b> ' + esc(ped.fno) + '</span>');
-    if (ped && ped.cross) foot.push('<span class="flex gap-1.5"><b class="font-semibold text-primary">クロス</b> ' + esc(ped.cross) + '</span>');
-    var info = foot.length ? '<div class="mt-2 flex flex-wrap gap-4 text-[12.5px] text-secondary-foreground">' + foot.join("") + '</div>' : "";
+    /* クロス：从 parseCross 条目重建（命中字典 → ruby 注音式 .mcross：译名为主、
+     * 原名（含国别后缀）注上方、世代码与译名同基线对齐；未命中 → 原文+代码同款排版）；
+     * 原文整串进 title 兜底（正则没匹配到的残段不会丢） */
+    if (ped && ped.cross) {
+      var citems = parseCross(ped.cross);
+      var chtml = citems.length ? citems.map(function (x) {
+        var h = crossHit(x.short);
+        return h
+          ? '<span class="mcross" title="' + esc(x.name + " ：" + x.code) + '"><ruby>' + esc(h.sc) + '<rt>' + esc(x.name) + '</rt></ruby><i class="mcode">' + esc(x.code) + '</i></span>'
+          : '<span class="mcross" title="' + esc(x.name + " ：" + x.code) + '"><span>' + esc(x.name) + '</span><i class="mcode">' + esc(x.code) + '</i></span>';
+      }).join("") : '<span>' + esc(ped.cross) + '</span>';
+      foot.push('<span class="flex flex-wrap items-baseline gap-x-4 gap-y-1"><b class="font-semibold text-primary">クロス</b>' + chtml + '</span>');
+    }
+    /* items-baseline：クロス条目带 ruby（盒子比纯文本高），容器不锁基线的话
+     * FNo 会被 stretch 顶在上方、クロス 整体下沉（2026-12-25 用户反馈） */
+    var info = foot.length ? '<div class="mt-2 flex flex-wrap items-baseline gap-4 text-[12.5px] text-secondary-foreground">' + foot.join("") + '</div>' : "";
     if (!f.length && !m.length) {
       return info + '<div class="py-2.5 text-[13px] text-muted-foreground">暂无血统数据</div>';
     }
@@ -226,14 +268,14 @@ document.addEventListener("click", function (e) {
  * 窄屏（≤768px）不再缩档压字（2026-10-30 曾改为一屏缩档版，名字大面积省略，
  * 2026-10-31 用户拍板改回横滚版）——弹窗 body 的 overflow-auto 承担横向滚动，
  * 简约 2 代版（.pside-simple，内嵌卡片）仍由自身规则锁 min-width:0 不参与横滚。 */
-.pside{display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:26px;gap:1px;background:#e5e5e5;border:1px solid #e5e5e5;border-radius:8px;overflow:hidden;min-width:760px}
+.pside{display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:minmax(26px,auto);gap:1px;background:#e5e5e5;border:1px solid #e5e5e5;border-radius:8px;overflow:hidden;min-width:760px}
 .pcell{min-width:0;padding:2px 8px;display:flex;flex-direction:column;justify-content:center;overflow:hidden;cursor:pointer;background:#fff}
 /* 窄屏横滚缩档（2026-10-31 二轮：用户反馈 PC 原样搬 1120px 太臃肿）：横滚与提示保留，
  * 行高 26→19px、名字字号 14/13/12→11/10.5/10px（!important 压过 cell() 的 inline 字号）、
  * meta 9→8px、内距收窄，宽度 1120→880px（字小了同宽度能容纳更多字符，实测仍零省略）；
  * 简约 2 代版不受影响 */
 @media (max-width:768px){
-  .pside{min-width:880px;grid-auto-rows:19px}
+  .pside{min-width:880px;grid-auto-rows:minmax(19px,auto)}
   .pg-modal .pcell{padding:1px 6px}
   .pg-modal .pcell{font-size:10px !important}
   .pg-modal .pcell .name{font-size:11px !important}
@@ -259,10 +301,19 @@ document.addEventListener("click", function (e) {
 .pcell.inline .meta{flex:none;font-size:10px;margin-left:auto;padding-left:6px}
 
 /* 简约版：2 列，紧凑 */
-.pside-simple{grid-template-columns:repeat(2,1fr);min-width:0;grid-auto-rows:17px;border-radius:6px}
+.pside-simple{grid-template-columns:repeat(2,1fr);min-width:0;grid-auto-rows:minmax(17px,auto);border-radius:6px}
 .pside-simple .pcell{padding:1px 8px}
 .pside-simple .pcell .name{font-size:11.5px}
 .pside-simple .pcell .meta{font-size:8px}
+
+/* 跨站马名 ruby 注音式（2026-12-25，horse-names.js 命中时由 cell() 输出）：
+ * 译名为主名，原名（片假名/英文，含国别后缀）小字注上方，像假名注音。
+ * rt 沿用 .name 的蓝/粉主色（m/f）加透明度弱化；行高不用改死值——
+ * .pside 行高已是 minmax(auto)，只有含 ruby 的深代单行格子（26px 放不下
+ * 译名+注音两层）会自动长到 ~31px，其余行保持原高度，整图不膨胀。 */
+.pcell .name ruby{ruby-align:center}
+.pcell .name rt{font-size:9px;font-weight:400;letter-spacing:.3px;line-height:1.15;opacity:.62;white-space:nowrap}
+@media (max-width:768px){.pg-modal .pcell .name rt{font-size:7.5px}}
 
 /* 简约版底条：FNo + 完整 5 代入口（同一行）· クロス 两列小表
  * 用 margin-top:auto 把它钉在卡片底部——卡片比内容高时（profile 三栏等高），
@@ -284,6 +335,14 @@ document.addEventListener("click", function (e) {
  * 宁可多占一行也不把每格压成「Norther…」。不支持容器查询的浏览器一律 2 列（安全降级）。 */
 @container (min-width:560px){.pcross{grid-template-columns:repeat(4,1fr)}}
 @container (max-width:239px){.pcross{grid-template-columns:1fr}}
+
+/* クロス行译名（2026-12-25）：弹窗 info 行的 .mcross 用 ruby 注原名（与格子同款）；
+ * 名字与世代码 flex baseline 对齐（代码贴译名基线，不随 rt 抬高），条目间 gap 撑开；
+ * 简约底条 .pcross 窄格只出译名、原名进 title（10px 小字放不下两层，也不加行高）。 */
+.mcross{display:inline-flex;align-items:baseline;gap:5px}
+.mcross ruby{ruby-align:center}
+.mcross rt{font-size:9px;font-weight:400;letter-spacing:.3px;line-height:1.15;opacity:.6;white-space:nowrap}
+.mcross .mcode{font-style:normal;font-size:11px;color:#737373;white-space:nowrap}
 
 /* 弹窗横滚体：iOS 惯性滚动（触屏横滑更顺） */
 .pg-modal-body{-webkit-overflow-scrolling:touch}
