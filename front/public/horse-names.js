@@ -115,6 +115,23 @@ YJ.horseNames = (function () {
     return m.length === 1 ? m[0] : null;
   }
 
+  /* 信号冲突检测：唯一候选也不许带着矛盾被采用（2026-12-25 用户反馈，
+   * jbis-sire-rank-history 站实 case：ナダル(USA) 2017 唯一候选是字典
+   * au-nadal（AUS 2020），短路直接错配「网坛巨星」）。
+   *   国别：查询带后缀码且字典 origin 与之矛盾 → 冲突；
+   *   出生年：查询带年份且字典 birth_year 与之矛盾 → 冲突。
+   * 只拦「确定的矛盾」，缺信号（origin/birth_year 为 null、查询没带年份）不拦。 */
+  function conflict(entry, code, year) {
+    if (!entry) return true;
+    var target = code ? ORIGIN_MAP[code] : null;
+    if (target && entry.origin && entry.origin !== target) return true;
+    if (year != null && year !== "") {
+      var y = parseInt(String(year).slice(0, 4), 10);
+      if (y === y && entry.birth_year != null && entry.birth_year !== y) return true;
+    }
+    return false;
+  }
+
   /* 国别过滤：origin 与目标一致的候选；无一致者返回 null（调用方回退全量） */
   function byOrigin(arr, target) {
     if (!target) return null;
@@ -130,23 +147,23 @@ YJ.horseNames = (function () {
     var code = sm ? sm[1] : null;
     var arr = MAP[fold(s.replace(SUFFIX, ""))];
     if (!arr || !arr.length) return null;
-    if (arr.length === 1) return arr[0];
+    if (arr.length === 1) return conflict(arr[0], code, year) ? null : arr[0];
     /* 同名多匹 → 两级消歧：出生年（精确，最强信号）→ 国别（后缀码；
-     * 无后缀按 JBIS 惯例优先日本产）。每级唯一命中即采用；
+     * 无后缀按 JBIS 惯例优先日本产）。每级唯一命中即采用（先过 conflict 矛盾否决）；
      * 国别过滤落空回退全量出生年，仍不唯一 → 原文。 */
     if (code) {
       var sub = byOrigin(arr, ORIGIN_MAP[code]);
       if (sub) {
         var hitY = byYear(sub, year);
         if (hitY) return hitY;
-        if (sub.length === 1) return sub[0];   /* 国别唯一：后缀即身份信号 */
+        if (sub.length === 1 && !conflict(sub[0], code, year)) return sub[0];   /* 国别唯一：后缀即身份信号 */
       }
       return byYear(arr, year);                /* 后缀码认不出/落空 → 只剩年份 */
     }
     var hitY2 = byYear(arr, year);
     if (hitY2) return hitY2;
     var jpn = byOrigin(arr, "JPN");
-    return (jpn && jpn.length === 1) ? jpn[0] : null;
+    return (jpn && jpn.length === 1 && !conflict(jpn[0], code, year)) ? jpn[0] : null;
   }
 
   function cn(raw, year) {
