@@ -1,15 +1,15 @@
 {
  "_meta": {
   "schema": "video-map/v2",
-  "updated": "2026-12-27 01:47:11",
+  "updated": "2026-12-28 02:29:02",
   "mid": 3493136521235298,
-  "auto": 126,
+  "auto": 127,
   "manual": 8,
   "unmatched": 85,
   "multi_p": 4,
   "suspect": 0,
   "match_how": {
-   "精确": 126
+   "精确": 127
   }
  },
  "videos": {
@@ -1464,6 +1464,18 @@
     "bvid": "BV1PkSFzEE9s",
     "url": "https://www.bilibili.com/video/BV1PkSFzEE9s/",
     "title": "12月19日 阪神8R 3岁以上1胜Class ココロヅヨサ 1人气1着",
+    "video_title": "",
+    "page": 1,
+    "subtitle": false,
+    "match": "auto"
+   }
+  ],
+  "race:202609050803": [
+   {
+    "source": "bilibili",
+    "bvid": "BV1pg27zpEYH",
+    "url": "https://www.bilibili.com/video/BV1pg27zpEYH/",
+    "title": "12月27日 阪神3R アンドロニクス 2人气1着",
     "video_title": "",
     "page": 1,
     "subtitle": false,
